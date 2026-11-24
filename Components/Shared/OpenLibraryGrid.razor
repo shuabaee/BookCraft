@@ -1,0 +1,30 @@
+@* A grid of books that aren't in the catalog yet (from Open Library). *@
+
+@if (Loading)
+{
+    <SkeletonCards Grid="true" Count="6" />
+}
+else if (Error != null)
+{
+    <div class="mc-glass p-6 text-center text-xl text-stone-300">Couldn't load more books right now: @Error</div>
+}
+else if (Books.Count == 0)
+{
+    <div class="mc-glass p-6 text-center text-xl text-stone-300">@EmptyText</div>
+}
+else
+{
+    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
+        @foreach (var ol in Books)
+        {
+            <OpenLibraryCard @key="ol.WorkKey" Book="ol" />
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public List<OpenLibraryBook> Books { get; set; } = [];
+    [Parameter] public bool Loading { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public string EmptyText { get; set; } = "No more books to show.";
+}

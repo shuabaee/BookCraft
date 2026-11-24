@@ -1,0 +1,102 @@
+@page "/books/new"
+@inject BookService Books
+@inject NavigationManager Nav
+@inject ToastService Toasts
+
+<PageTitle>Add a book — BookCraft</PageTitle>
+
+<RequireLogin What="adding books">
+    <div class="grid md:grid-cols-[1fr_260px] gap-8 max-w-4xl mx-auto">
+        <form class="mc-panel p-6 space-y-4" @onsubmit="Save">
+            <h1 class="font-pixel text-sm flex items-center gap-3"><PixelIcon Name="plus" Size="28" /> Craft a new book</h1>
+            <ErrorBox Message="@_error" />
+            <div>
+                <label class="mc-label" for="t">Title *</label>
+                <input id="t" class="mc-input" required maxlength="200" @bind="_book.Title" @bind:event="oninput" />
+            </div>
+            <div>
+                <label class="mc-label" for="a">Author *</label>
+                <input id="a" class="mc-input" required maxlength="120" @bind="_book.Author" @bind:event="oninput" list="authors" />
+                <datalist id="authors">@foreach (var a in _authors) { <option value="@a"></option> }</datalist>
+            </div>
+            <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="mc-label" for="g">Genre *</label>
+                    <input id="g" class="mc-input" required maxlength="40" @bind="_book.Genre" @bind:event="oninput" list="genres" />
+                    <datalist id="genres">@foreach (var g in _genres) { <option value="@g"></option> }</datalist>
+                </div>
+                <div>
+                    <label class="mc-label" for="y">Year</label>
+                    <input id="y" type="number" class="mc-input" min="0" max="2100" @bind="_book.PublishedYear" />
+                </div>
+            </div>
+            <div>
+                <label class="mc-label" for="i">ISBN (for the cover)</label>
+                <input id="i" class="mc-input" maxlength="20" placeholder="9780547928227" @bind="_book.Isbn" @bind:event="oninput" />
+            </div>
+            <div>
+                <label class="mc-label" for="c">Cover image URL (optional)</label>
+                <input id="c" type="url" class="mc-input" placeholder="https://..." @bind="_book.CoverUrl" @bind:event="oninput" />
+            </div>
+            <div>
+                <label class="mc-label" for="d">Description</label>
+                <textarea id="d" class="mc-input h-28" maxlength="1500" @bind="_book.Description"></textarea>
+            </div>
+            <button type="submit" class="mc-btn mc-btn-green" disabled="@_busy">Add to library</button>
+        </form>
+
+        <div>
+            <p class="mc-label text-stone-200">Preview</p>
+            <div class="mc-glass p-3">
+                <BookCard Book="Preview" />
+            </div>
+        </div>
+    </div>
+</RequireLogin>
+
+@code {
+    private readonly Book _book = new();
+    private List<string> _genres = [], _authors = [];
+    private string? _error;
+    private bool _busy;
+
+    // New object each render so the cover re-checks when ISBN/URL changes.
+    private Book Preview => new()
+    {
+        Id = -1,
+        Title = string.IsNullOrWhiteSpace(_book.Title) ? "Your book" : _book.Title,
+        Author = string.IsNullOrWhiteSpace(_book.Author) ? "Author" : _book.Author,
+        Genre = string.IsNullOrWhiteSpace(_book.Genre) ? "Genre" : _book.Genre,
+        Isbn = _book.Isbn?.Replace("-", "").Trim(),
+        CoverUrl = _book.CoverUrl,
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _genres = GenreStyle.WithKnown(await Books.GetGenresAsync());
+            _authors = await Books.GetAuthorsAsync();
+        }
+        catch { /* suggestions are optional */ }
+    }
+
+    private async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(_book.Title) || string.IsNullOrWhiteSpace(_book.Author) || string.IsNullOrWhiteSpace(_book.Genre))
+        {
+            _error = "Title, author and genre are required.";
+            return;
+        }
+        _busy = true;
+        _error = null;
+        try
+        {
+            var id = await Books.AddBookAsync(_book);
+            Toasts.Achievement($"Crafted \"{_book.Title}\"", "book");
+            Nav.NavigateTo(id > 0 ? $"books/{id}" : "books");
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _busy = false; }
+    }
+}

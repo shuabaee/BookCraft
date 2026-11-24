@@ -1,0 +1,13 @@
+<div class="w-full">
+    <div class="flex justify-center -mb-1 relative z-10">
+        <span class="mc-xp-level text-sm">@Xp.Level(BooksRead)</span>
+    </div>
+    <div class="mc-xp"><span style="width:@((Xp.Progress(BooksRead) * 100).ToString("0", CultureInfo.InvariantCulture))%"></span></div>
+    <p class="text-center text-stone-300 text-lg mt-1">
+        @(BooksRead == 1 ? "1 book" : $"{BooksRead} books") finished · @(Xp.BooksPerLevel - BooksRead % Xp.BooksPerLevel) more to level up
+    </p>
+</div>
+
+@code {
+    [Parameter] public int BooksRead { get; set; }
+}

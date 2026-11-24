@@ -1,0 +1,42 @@
+@inherits LayoutComponentBase
+@inject AuthService Auth
+
+<div class="min-h-screen flex flex-col tex-ground mc-world">
+    <NavBar />
+
+    <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-10">
+        @if (_ready)
+        {
+            @Body
+        }
+        else
+        {
+            <LoadingBlock Text="Generating world..." />
+        }
+    </main>
+
+    <footer class="mt-16 tex-bedrock mc-bedrock border-t-2 border-[#0b0a0a]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between text-stone-400 text-base">
+            <div>
+                <span class="font-pixel text-[10px] text-stone-100">BookCraft</span>
+                <span class="ml-2">A book rating &amp; recommendation server. Built with Blazor, Tailwind &amp; Supabase.</span>
+            </div>
+            <div class="text-sm text-stone-500">Not affiliated with Mojang or Microsoft.</div>
+        </div>
+    </footer>
+
+    <ToastHost />
+</div>
+
+@code {
+    private bool _ready;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        // Browser storage (where the login session lives) is only reachable after the first render.
+        await Auth.EnsureInitializedAsync();
+        _ready = true;
+        StateHasChanged();
+    }
+}

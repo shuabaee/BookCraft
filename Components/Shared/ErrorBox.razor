@@ -1,0 +1,10 @@
+@if (!string.IsNullOrEmpty(Message))
+{
+    <div class="bg-[#3a1d1b] border border-[#6b2b27] text-[#f6d5d2] px-4 py-3 mb-5 flex items-start gap-3" role="alert">
+        <PixelIcon Name="heart" Size="22" /> <span class="text-xl">@Message</span>
+    </div>
+}
+
+@code {
+    [Parameter] public string? Message { get; set; }
+}

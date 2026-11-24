@@ -1,0 +1,10 @@
+<a href="books?genre=@Uri.EscapeDataString(Genre)"
+   class="mc-block @GenreStyle.Texture(Genre) @(Active ? "is-active" : "") aspect-square flex items-end p-2"
+   title="@GenreStyle.Block(Genre)">
+    <span class="bg-[#0e0d0d]/80 px-2 py-1 text-base font-semibold leading-5 w-full text-center">@Genre</span>
+</a>
+
+@code {
+    [Parameter, EditorRequired] public string Genre { get; set; } = "";
+    [Parameter] public bool Active { get; set; }
+}

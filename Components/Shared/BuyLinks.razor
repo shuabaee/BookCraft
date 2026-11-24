@@ -1,0 +1,19 @@
+<div class="mc-glass p-4">
+    <h3 class="font-pixel text-[10px] text-mcyellow mc-shadow-dark mb-1 flex items-center gap-2">
+        <PixelIcon Name="emerald" Size="20" /> Trade with villagers
+    </h3>
+    <p class="text-base text-stone-400 mb-3">Opens the store in a new tab. Prices and stock are set by each shop.</p>
+    <div class="flex flex-col gap-2">
+        @foreach (var s in StoreLinks.For(Book.Title, Book.Author))
+        {
+            <a href="@s.Url" target="_blank" rel="noopener noreferrer" class="mc-btn mc-btn-sm !justify-between w-full">
+                <span class="flex items-center gap-2"><PixelIcon Name="cart" Size="16" /> @s.Name</span>
+                <span class="text-sm text-stone-300">@s.Note ↗</span>
+            </a>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Book Book { get; set; } = default!;
+}

@@ -1,0 +1,43 @@
+@* The pixel cover always renders underneath, so slow or missing images never show as an empty box. *@
+<div class="w-full h-full relative">
+    <div class="absolute inset-0 tex-planks-dark flex flex-col items-center justify-center gap-3 p-3 text-center">
+        <div class="absolute inset-y-0 left-0 w-3 border-r-2 border-[#0e0d0d]" style="background:@GenreStyle.Accent(Book.Genre)"></div>
+        <PixelIcon Name="book" Size="40" />
+        <span class="font-pixel text-[9px] text-stone-100 mc-shadow-dark line-clamp-3">@Book.Title</span>
+        <span class="text-stone-300 text-base leading-4">@Book.Author</span>
+    </div>
+    @if (!_failed && Src != null)
+    {
+        <img src="@Src" alt="Cover of @Book.Title" loading="lazy" decoding="async"
+             class="absolute inset-0 w-full h-full object-cover" @onerror="OnImageError" />
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Book Book { get; set; } = default!;
+    /// <summary>Full-size cover (book pages). Grids use Open Library's medium size, which downloads much faster.</summary>
+    [Parameter] public bool Large { get; set; }
+
+    private bool _failed;
+    private string? _lastSrc;
+
+    private string Size => Large ? "L" : "M";
+
+    private string? Src =>
+        !string.IsNullOrWhiteSpace(Book.CoverUrl) ? Resize(Book.CoverUrl)
+        : !string.IsNullOrWhiteSpace(Book.Isbn) ? $"https://covers.openlibrary.org/b/isbn/{Book.Isbn}-{Size}.jpg?default=false"
+        : null;
+
+    // Open Library cover URLs end in -S/-M/-L.jpg; other hosts are left alone.
+    private string Resize(string url) =>
+        url.Contains("covers.openlibrary.org", StringComparison.OrdinalIgnoreCase)
+            ? System.Text.RegularExpressions.Regex.Replace(url, @"-[SML]\.jpg", $"-{Size}.jpg")
+            : url;
+
+    protected override void OnParametersSet()
+    {
+        if (Src != _lastSrc) { _failed = false; _lastSrc = Src; }
+    }
+
+    private void OnImageError() => _failed = true;
+}

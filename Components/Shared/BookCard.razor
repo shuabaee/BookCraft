@@ -1,0 +1,24 @@
+<a href="books/@Book.Id" class="group mc-card flex flex-col h-full" title="@Book.Title by @Book.Author">
+    <div class="mc-card-cover relative aspect-[2/3] overflow-hidden border-2 border-[#0e0d0d] bg-[#0e0d0d]">
+        <BookCover Book="Book" />
+        <GenreTag Genre="@Book.Genre" />
+        @if (!string.IsNullOrEmpty(Reason))
+        {
+            <span class="absolute top-1 left-1 right-1 mc-tooltip opacity-0 group-hover:opacity-100 transition-opacity">@Reason</span>
+        }
+    </div>
+    <div class="pt-2.5">
+        <h3 class="mc-card-title group-hover:text-mcyellow">@Book.Title</h3>
+        <p class="text-sm text-stone-400 truncate mt-0.5">@Book.Author</p>
+        <p class="text-sm text-stone-500 tabular-nums mt-0.5">@(Book.PublishedYear?.ToString() ?? " ")</p>
+    </div>
+    @* Pinned to the bottom so ratings line up across a row. *@
+    <div class="mt-auto pt-2">
+        <RatingDisplay Value="Book.AvgRating" Count="Book.RatingCount" Small="true" ShowNumbers="Book.RatingCount > 0" />
+    </div>
+</a>
+
+@code {
+    [Parameter, EditorRequired] public Book Book { get; set; } = default!;
+    [Parameter] public string? Reason { get; set; }
+}

@@ -1,0 +1,105 @@
+@* Pixel-art icons drawn from text grids (8x8, or larger for detailed ones). "." = transparent. *@
+<svg viewBox="0 0 @GridSize(Name) @GridSize(Name)" width="@Size" height="@Size" shape-rendering="crispEdges"
+     class="inline-block shrink-0 @Class" aria-hidden="true">
+    @foreach (var p in Pixels(Name))
+    {
+        <rect x="@p.X" y="@p.Y" width="1" height="1" fill="@p.Color" />
+    }
+</svg>
+
+@code {
+    [Parameter] public string Name { get; set; } = "book";
+    [Parameter] public int Size { get; set; } = 24;
+    [Parameter] public string? Class { get; set; }
+
+    private record Px(int X, int Y, string Color);
+
+    private static readonly Dictionary<char, string> Palette = new()
+    {
+        ['K'] = "#1d1d1d", ['P'] = "#6b3fa0", ['W'] = "#f2f2f2", ['Y'] = "#fcdb05",
+        ['B'] = "#a0712f", ['b'] = "#7a5220", ['G'] = "#9a9a9a", ['R'] = "#e02020",
+        ['E'] = "#17dd62", ['L'] = "#a8ffc4", ['D'] = "#0c8a3c", ['S'] = "#f5c26b",
+        ['C'] = "#4aedd9", ['O'] = "#e07a4f",
+        // Diamond pickaxe: light-edged head and a two-tone handle, readable on dark backgrounds.
+        ['d'] = "#1fa595", ['w'] = "#c4fff6", ['H'] = "#b0804a", ['h'] = "#6e4a24",
+        ['g'] = "#d6cfc9", // light UI grey (menu bars, arrows)
+    };
+
+    private static readonly Dictionary<string, string[]> Grids = new()
+    {
+        ["book"]    = [".KKKKKK.", "KPPPPPWK", "KPPPPPWK", "KPYYPPWK", "KPPPPPWK", "KPPPPPWK", "KPPPPPWK", ".KKKKKK."],
+        ["chest"]   = ["KKKKKKKK", "KBBBBBBK", "KbbbbbbK", "KKKGGKKK", "KBBGGBBK", "KBBBBBBK", "KbbbbbbK", "KKKKKKKK"],
+        ["compass"] = ["..KKKK..", ".KGGGGK.", "KGGGRGGK", "KGGRRGGK", "KGGWWGGK", "KGGWGGGK", ".KGGGGK.", "..KKKK.."],
+        ["clock"]   = ["..KKKK..", ".KYYYYK.", "KYYKYYYK", "KYYKYYYK", "KYYKKKYK", "KYYYYYYK", ".KYYYYK.", "..KKKK.."],
+        ["lock"]    = ["..KKKK..", ".K....K.", ".K....K.", "KKKKKKKK", "KYYYYYYK", "KYYKKYYK", "KYYYYYYK", "KKKKKKKK"],
+        ["unlock"]  = ["..KKKK..", ".K....K.", ".K......", "KKKKKKKK", "KEEEEEEK", "KEEKKEEK", "KEEEEEEK", "KKKKKKKK"],
+        ["cart"]    = ["K.......", "KKKKKKKK", ".KYYYYYK", ".KYYYYYK", "..KKKKKK", "..K...K.", ".KK..KK.", "........"],
+        ["heart"]   = [".KK..KK.", "KRRKKRRK", "KRWRRRRK", "KRRRRRRK", ".KRRRRK.", "..KRRK..", "...KK...", "........"],
+        ["emerald"] = ["...KK...", "..KEEK..", ".KELEEK.", "KELEEEEK", "KEEEEDEK", ".KEEDEK.", "..KDDK..", "...KK..."],
+        ["diamond"] = ["...KK...", "..KCCK..", ".KCWCCK.", "KCWCCCCK", "KCCCCCCK", ".KCCCCK.", "..KCCK..", "...KK..."],
+        ["user"]    = [".KKKKKK.", "KSSSSSSK", "KSKSSKSK", "KSSSSSSK", "KSKSSKSK", "KSSKKSSK", "KSSSSSSK", ".KKKKKK."],
+        ["plus"]    = ["...KK...", "..KEEK..", ".KKEEKK.", "KEEEEEEK", "KEEEEEEK", ".KKEEKK.", "..KEEK..", "...KK..."],
+        ["check"]   = [".......K", "......KE", "K....KEK", "EK..KEK.", "KEKKEK..", ".KEEK...", "..KK....", "........"],
+        ["trash"]   = ["..KKKK..", "KKKKKKKK", ".KGGGGK.", ".KGKGGK.", ".KGKGGK.", ".KGKGGK.", ".KGGGGK.", "..KKKK.."],
+        ["star"]    = ["...YY...", "...YY...", "YYYWWYYY", ".YYWWYY.", "..YYYY..", ".YY..YY.", "YY....YY", "........"],
+        ["pick"]    = ["...dddddd...", "..dCCCwCCd..", "..ddddCCCCd.", "........dCCd", ".......HhdCd", "......Hh.dCd",
+                       ".....Hh...dd", "....Hh......", "...Hh.......", "..Hh........", ".Hh.........", "Hh.........."],
+        ["menu"]    = ["gggggggg", "gggggggg", "........", "gggggggg", "gggggggg", "........", "gggggggg", "gggggggg"],
+        ["caret"]   = ["........", "........", "gggggggg", ".gggggg.", "..gggg..", "...gg...", "........", "........"],
+        ["door"]    = [".bbbbbb.", ".bBBBBb.", ".bBBBBb.", ".bBBBBb.", ".bBBBYb.", ".bBBBBb.", ".bBBBBb.", ".bbbbbb."],
+        ["torch"]   =["...OO...", "..OYYO..", "...YY...", "...bb...", "...bb...", "...bb...", "...bb...", "...bb..."],
+    };
+
+    private static readonly Dictionary<string, List<Px>> Cache = new();
+
+    private static int GridSize(string name) => (Grids.GetValueOrDefault(name) ?? Grids["book"]).Length;
+
+    private static List<Px> Pixels(string name)
+    {
+        lock (Cache)
+        {
+            if (Cache.TryGetValue(name, out var cached)) return cached;
+            var grid = Grids.GetValueOrDefault(name) ?? Grids["book"];
+            var list = new List<Px>();
+            for (var y = 0; y < grid.Length; y++)
+                for (var x = 0; x < grid[y].Length; x++)
+                {
+                    var ch = grid[y][x];
+                    if (ch == 'K') list.Add(new Px(x, y, OutlineColor(grid, x, y)));
+                    else if (Palette.TryGetValue(ch, out var c)) list.Add(new Px(x, y, c));
+                }
+            Cache[name] = list;
+            return list;
+        }
+    }
+
+    /// <summary>
+    /// A near-black outline vanishes on BookCraft's dark pages, so outlines take a darker shade of
+    /// the colour beside them (like Minecraft item sprites). Strokes made only of outline
+    /// (a padlock's loop, a cart's wheels) get a light stone grey so they stay visible.
+    /// </summary>
+    private static string OutlineColor(string[] grid, int x, int y)
+    {
+        var neighbours = new Dictionary<char, int>();
+        for (var dy = -1; dy <= 1; dy++)
+            for (var dx = -1; dx <= 1; dx++)
+            {
+                if (dx == 0 && dy == 0) continue;
+                int nx = x + dx, ny = y + dy;
+                if (ny < 0 || ny >= grid.Length || nx < 0 || nx >= grid[ny].Length) continue;
+                var c = grid[ny][nx];
+                if (c is 'K' or '.' or 'W' || !Palette.ContainsKey(c)) continue;
+                // Edge-touching neighbours count double, so the outline follows the shape it hugs.
+                neighbours[c] = neighbours.GetValueOrDefault(c) + (dx == 0 || dy == 0 ? 2 : 1);
+            }
+        if (neighbours.Count == 0) return "#aaa29b";
+        var main = neighbours.OrderByDescending(kv => kv.Value).First().Key;
+        return Darken(Palette[main], 0.5);
+    }
+
+    private static string Darken(string hex, double amount)
+    {
+        int Channel(int i) => (int)Math.Round(Convert.ToInt32(hex.Substring(i, 2), 16) * (1 - amount) + 0x14 * amount);
+        return $"#{Channel(1):x2}{Channel(3):x2}{Channel(5):x2}";
+    }
+}

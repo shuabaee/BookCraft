@@ -1,0 +1,309 @@
+@page "/books/{Id:long}"
+@inject BookService Books
+@inject AuthService Auth
+@inject ToastService Toasts
+@inject NavigationManager Nav
+
+<PageTitle>@(_book?.Title ?? "Book") — BookCraft</PageTitle>
+
+<ErrorBox Message="@_error" />
+
+@if (_loading)
+{
+    <LoadingBlock />
+}
+else if (_book == null)
+{
+    <div class="mc-glass p-10 text-center">
+        <h1 class="font-pixel text-base mb-4">Book not found</h1>
+        <a href="books" class="mc-btn">Back to library</a>
+    </div>
+}
+else
+{
+    <a href="books" class="text-stone-300 text-xl hover:text-mcyellow">← Back to library</a>
+
+    <div class="grid md:grid-cols-[300px_1fr] gap-8 mt-4">
+        @* ---------- Left column: stays in view while you scroll on desktop ---------- *@
+        <div class="space-y-5 md:sticky md:top-24 self-start">
+            <div class="w-full max-w-[240px] mx-auto md:max-w-none aspect-[2/3] border-2 border-[#0e0d0d] bg-[#0e0d0d] shadow-[0_18px_40px_-16px_rgba(0,0,0,.8)]">
+                <BookCover Book="_book" Large="true" />
+            </div>
+            <div class="hidden md:block"><BuyLinks Book="_book" /></div>
+        </div>
+
+        @* ---------- Right column ---------- *@
+        <div class="space-y-6 min-w-0">
+            <div class="mc-glass p-6">
+                <a href="books?genre=@Uri.EscapeDataString(_book.Genre)"
+                   class="inline-flex items-center gap-2 mb-3 text-lg px-2 border-2 border-[#0e0d0d] @GenreStyle.Texture(_book.Genre)">
+                    <span class="bg-[#0e0d0d]/80 px-2">@_book.Genre · @GenreStyle.Block(_book.Genre)</span>
+                </a>
+                <h1 class="font-pixel text-lg sm:text-2xl leading-tight text-stone-100">@_book.Title</h1>
+                <p class="text-2xl mt-2 text-stone-200">
+                    by <a class="text-mcyellow hover:underline" href="books?author=@Uri.EscapeDataString(_book.Author)">@_book.Author</a>
+                    @if (_book.PublishedYear != null) { <span class="text-stone-400"> · @_book.PublishedYear</span> }
+                </p>
+                <div class="mt-3"><RatingDisplay Value="_book.AvgRating" Count="_book.RatingCount" /></div>
+
+                @* Primary action: which shelf is it on? *@
+                <div class="mt-5">
+                    @if (Auth.IsLoggedIn)
+                    {
+                        <div class="flex flex-wrap gap-2" role="group" aria-label="Shelf">
+                            @foreach (var s in Shelf.All)
+                            {
+                                var on = _shelf == s;
+                                <button class="mc-btn @(on ? "mc-btn-green" : "")" @onclick="() => ToggleShelf(s)" disabled="@_busy"
+                                        aria-pressed="@(on ? "true" : "false")" title="@(on ? "Click again to take it off this shelf" : "Put on: " + Shelf.Label(s))">
+                                    <PixelIcon Name="@Shelf.Icon(s)" Size="18" /> @Shelf.Label(s)@(on ? " ✓" : "")
+                                </button>
+                            }
+                        </div>
+                        @* Secondary actions *@
+                        <div class="mt-3 flex flex-wrap items-center gap-2">
+                            <button class="mc-btn mc-btn-sm @(_showLists ? "!bg-[#4a4542]" : "")" aria-expanded="@(_showLists ? "true" : "false")"
+                                    @onclick="() => _showLists = !_showLists">
+                                <PixelIcon Name="chest" Size="16" /> Add to chest
+                            </button>
+                            <a class="mc-btn mc-btn-sm" href="#rate"><PixelIcon Name="emerald" Size="16" /> @(_myReview == null ? "Rate it" : "Your review")</a>
+                            @if (_book.CreatedBy == Auth.UserId)
+                            {
+                                <a class="mc-btn mc-btn-sm" href="books/@Id/edit" title="You added this book, so you can fix its details">
+                                    <PixelIcon Name="pick" Size="16" /> Edit book
+                                </a>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <a class="mc-btn" href="login?returnUrl=@Uri.EscapeDataString($"books/{Id}")">Log in to rate, track &amp; save</a>
+                    }
+                </div>
+
+                @if (_showLists && Auth.IsLoggedIn)
+                {
+                    <div class="mc-panel p-4 mt-4">
+                        <h3 class="font-pixel text-[10px] mb-3">Your chests (reading lists)</h3>
+                        @if (_myLists.Count == 0)
+                        {
+                            <p class="text-xl mb-3">No chests yet. Make one:</p>
+                        }
+                        <div class="flex flex-col gap-2">
+                            @foreach (var l in _myLists)
+                            {
+                                var inList = _listsWithBook.Contains(l.Id);
+                                <button class="mc-btn mc-btn-sm !justify-between @(inList ? "mc-btn-green" : "")" @onclick="() => ToggleInList(l)">
+                                    <span class="flex items-center gap-2"><PixelIcon Name="@(l.IsPublic ? "unlock" : "lock")" Size="16" /> @l.Name</span>
+                                    <span>@(inList ? "In chest ✓" : "+ Add")</span>
+                                </button>
+                            }
+                        </div>
+                        <form class="flex gap-2 mt-3" @onsubmit="QuickCreateList">
+                            <input class="mc-input !text-lg !py-1" placeholder="New chest name" @bind="_newListName" maxlength="60" />
+                            <button class="mc-btn mc-btn-sm mc-btn-green" type="submit">Create</button>
+                        </form>
+                    </div>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(_book.Description))
+                {
+                    <p class="mt-6 pt-5 border-t border-[#3a3634] text-xl leading-7 text-stone-200 max-w-prose whitespace-pre-line">@_book.Description</p>
+                }
+                @if (!string.IsNullOrWhiteSpace(_book.Isbn))
+                {
+                    <p class="mt-3 text-stone-500 text-base">ISBN @_book.Isbn</p>
+                }
+            </div>
+
+            @* ---------- Your review ---------- *@
+            @if (Auth.IsLoggedIn)
+            {
+                <div id="rate" class="mc-panel p-5 scroll-mt-24">
+                    <h2 class="font-pixel text-xs mb-4">@(_myReview == null ? "Rate this book" : "Your review")</h2>
+                    <RatingInput @bind-Value="_myRating" />
+                    <textarea class="mc-input mt-4 h-28" maxlength="2000" placeholder="Write a comment (optional)..." @bind="_myComment"></textarea>
+                    <div class="flex gap-3 mt-3">
+                        <button class="mc-btn mc-btn-green" disabled="@(_myRating == 0 || _busy)" @onclick="SaveReview">
+                            @(_myReview == null ? "Post review" : "Update review")
+                        </button>
+                        @if (_myReview != null)
+                        {
+                            <button class="mc-btn mc-btn-red" disabled="@_busy" @onclick="DeleteReview">Delete</button>
+                        }
+                    </div>
+                </div>
+            }
+
+            @* ---------- Reviews (chat log) ---------- *@
+            <div>
+                <h2 class="font-pixel text-xs mc-shadow-dark mb-3 flex items-center gap-2">
+                    <PixelIcon Name="heart" Size="20" /> Chat log · @(_reviews.Count == 1 ? "1 review" : $"{_reviews.Count} reviews")
+                </h2>
+                @if (_reviews.Count == 0)
+                {
+                    <div class="mc-chat text-xl text-stone-400">No reviews yet. Be the first to speak up!</div>
+                }
+                @foreach (var r in _reviews)
+                {
+                    <div class="mc-chat" @key="r.Id">
+                        <div class="flex flex-wrap items-center gap-x-3">
+                            <span class="text-xl">&lt;<span class="text-mcyellow">@(r.Reviewer?.Username ?? "player")</span>&gt;</span>
+                            <RatingDisplay Value="r.Rating" Small="true" ShowNumbers="false" />
+                            <span class="text-stone-500 text-base ml-auto">@r.CreatedAt.LocalDateTime.ToString("MMM d, yyyy")</span>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(r.Comment))
+                        {
+                            <p class="text-xl text-stone-100 leading-6 mt-1 whitespace-pre-line break-words">@r.Comment</p>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    @* On phones the shop links come after the book info instead of before it. *@
+    <div class="md:hidden mt-8"><BuyLinks Book="_book" /></div>
+
+    @if (_similar.Count > 0)
+    {
+        <section class="mt-14">
+            <SectionTitle Text="@($"More {_book.Genre}")" Icon="pick" />
+            <BookGrid Books="_similar" />
+        </section>
+    }
+}
+
+@code {
+    [Parameter] public long Id { get; set; }
+
+    private Book? _book;
+    private List<Review> _reviews = [];
+    private List<Book> _similar = [];
+    private List<ReadingList> _myLists = [];
+    private HashSet<long> _listsWithBook = [];
+    private Review? _myReview;
+    private int _myRating;
+    private string? _myComment;
+    private string? _newListName;
+    private bool _showLists, _loading = true, _busy;
+    private string? _shelf;
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loading = true;
+        _error = null;
+        _showLists = false;
+        try
+        {
+            _book = await Books.GetBookAsync(Id);
+            if (_book == null) return;
+
+            await LoadReviewsAsync();
+            _similar = (await Books.GetBooksAsync(genre: _book.Genre, limit: 7)).Where(b => b.Id != Id).Take(6).ToList();
+
+            if (Auth.IsLoggedIn)
+            {
+                _shelf = await Books.GetShelfAsync(Id);
+                _myLists = await Books.GetMyListsAsync();
+                _listsWithBook = await Books.GetMyListIdsWithBookAsync(Id, _myLists.Select(l => l.Id));
+            }
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _loading = false; }
+    }
+
+    private async Task LoadReviewsAsync()
+    {
+        _reviews = await Books.GetReviewsAsync(Id);
+        _myReview = _reviews.FirstOrDefault(r => r.UserId == Auth.UserId);
+        _myRating = _myReview?.Rating ?? 0;
+        _myComment = _myReview?.Comment;
+    }
+
+    private async Task RefreshBookAsync()
+    {
+        _book = await Books.GetBookAsync(Id) ?? _book;
+        await LoadReviewsAsync();
+    }
+
+    private async Task Run(Func<Task> action)
+    {
+        _busy = true;
+        _error = null;
+        try { await action(); }
+        catch (Exception ex) { _error = ex.Message; Toasts.Error(ex.Message); }
+        finally { _busy = false; }
+    }
+
+    private Task ToggleShelf(string status) => Run(async () =>
+    {
+        if (_shelf == status)
+        {
+            await Books.UnmarkReadAsync(Id);
+            _shelf = null;
+            Toasts.Info($"Removed from {Shelf.Label(status)}", "trash");
+            return;
+        }
+
+        await Books.SetShelfAsync(Id, status);
+        _shelf = status;
+        if (status == Shelf.Finished)
+        {
+            var total = await Books.CountFinishedAsync();
+            if (total % Xp.BooksPerLevel == 0)
+                Toasts.Achievement($"Level up! You're now level {Xp.Level(total)}", "diamond");
+            else
+                Toasts.Achievement($"+XP · Finished {_book!.Title}", "book");
+        }
+        else Toasts.Info(status == Shelf.Reading ? $"Now reading {_book!.Title}" : "Added to Want to read", Shelf.Icon(status));
+    });
+
+    private Task SaveReview() => Run(async () =>
+    {
+        var isNew = _myReview == null;
+        await Books.SaveReviewAsync(Id, _myRating, _myComment);
+        await RefreshBookAsync();
+        if (isNew)
+        {
+            var count = await Books.CountMyReviewsAsync();
+            Toasts.Achievement(count == 1 ? "Critic: post your first review" : "Review posted", "emerald");
+        }
+        else Toasts.Info("Review updated", "emerald");
+    });
+
+    private Task DeleteReview() => Run(async () =>
+    {
+        await Books.DeleteReviewAsync(_myReview!.Id);
+        await RefreshBookAsync();
+        Toasts.Info("Review deleted", "trash");
+    });
+
+    private Task ToggleInList(ReadingList list) => Run(async () =>
+    {
+        if (_listsWithBook.Contains(list.Id))
+        {
+            await Books.RemoveFromListAsync(list.Id, Id);
+            _listsWithBook.Remove(list.Id);
+        }
+        else
+        {
+            await Books.AddToListAsync(list.Id, Id);
+            _listsWithBook.Add(list.Id);
+            Toasts.Achievement($"Stashed in \"{list.Name}\"", "chest");
+        }
+    });
+
+    private Task QuickCreateList() => Run(async () =>
+    {
+        if (string.IsNullOrWhiteSpace(_newListName)) return;
+        var list = await Books.CreateListAsync(_newListName, null, false);
+        if (list == null) return;
+        await Books.AddToListAsync(list.Id, Id);
+        _myLists.Insert(0, list);
+        _listsWithBook.Add(list.Id);
+        _newListName = null;
+        Toasts.Achievement($"New chest: {list.Name}", "chest");
+    });
+}

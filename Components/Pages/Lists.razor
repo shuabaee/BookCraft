@@ -1,0 +1,140 @@
+@page "/lists"
+@inject BookService Books
+@inject AuthService Auth
+@inject ToastService Toasts
+
+<PageTitle>My chests — BookCraft</PageTitle>
+
+<RequireLogin What="reading lists">
+    <SectionTitle Text="My chests" Icon="chest">
+        <span class="text-stone-300 text-lg">Reading lists. 🔒 private = only you · 🔓 public = shown in Community</span>
+    </SectionTitle>
+
+    <ErrorBox Message="@_error" />
+
+    <div class="grid lg:grid-cols-[340px_1fr] gap-8">
+        <form class="mc-panel p-5 h-fit space-y-4" @onsubmit="Create">
+            <h2 class="font-pixel text-xs">Craft a new chest</h2>
+            <div>
+                <label class="mc-label" for="ln">Name</label>
+                <input id="ln" class="mc-input" maxlength="60" placeholder="e.g. Summer reads" @bind="_name" />
+            </div>
+            <div>
+                <label class="mc-label" for="ld">Description</label>
+                <textarea id="ld" class="mc-input h-20" maxlength="300" placeholder="Optional" @bind="_desc"></textarea>
+            </div>
+            <label class="mc-toggle text-xl">
+                <input type="checkbox" @bind="_public" /> @(_public ? "Public" : "Private")
+            </label>
+            <button class="mc-btn mc-btn-green w-full" type="submit" disabled="@(string.IsNullOrWhiteSpace(_name) || _busy)">
+                <PixelIcon Name="plus" Size="18" /> Create chest
+            </button>
+        </form>
+
+        <div>
+            @if (_loading)
+            {
+                <LoadingBlock />
+            }
+            else if (_lists.Count == 0)
+            {
+                <div class="mc-glass p-10 text-center text-2xl text-stone-300">
+                    <PixelIcon Name="chest" Size="48" Class="mx-auto block mb-3" />
+                    No chests yet. Craft one, then add books from any book page.
+                </div>
+            }
+            else
+            {
+                <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-5">
+                    @foreach (var l in _lists)
+                    {
+                        <div class="mc-glass p-4 flex flex-col" @key="l.Id">
+                            <a href="lists/@l.Id" class="flex items-start gap-3 group">
+                                <div class="mc-slot p-2 group-hover:scale-110 transition-transform"><PixelIcon Name="chest" Size="40" /></div>
+                                <div class="min-w-0">
+                                    <h3 class="font-pixel text-[10px] leading-5 text-stone-100 group-hover:text-mcyellow break-words">@l.Name</h3>
+                                    <p class="text-stone-300 text-lg">@(l.ItemCount == 1 ? "1 book" : $"{l.ItemCount} books")</p>
+                                </div>
+                            </a>
+                            @if (!string.IsNullOrWhiteSpace(l.Description))
+                            {
+                                <p class="text-stone-400 text-lg mt-2 line-clamp-2">@l.Description</p>
+                            }
+                            <div class="flex gap-2 mt-auto pt-4">
+                                <button class="mc-btn mc-btn-sm flex-1" title="Toggle visibility" @onclick="() => TogglePublic(l)">
+                                    <PixelIcon Name="@(l.IsPublic ? "unlock" : "lock")" Size="16" /> @(l.IsPublic ? "Public" : "Private")
+                                </button>
+                                <button class="mc-btn mc-btn-sm mc-btn-red" title="Delete chest" @onclick="() => Delete(l)">
+                                    <PixelIcon Name="trash" Size="16" />
+                                </button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</RequireLogin>
+
+@code {
+    private List<ReadingList> _lists = [];
+    private string? _name, _desc, _error;
+    private bool _public, _loading = true, _busy;
+    private long? _confirmDelete;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsLoggedIn) return;
+        try { _lists = await Books.GetMyListsAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _loading = false; }
+    }
+
+    private async Task Create()
+    {
+        if (string.IsNullOrWhiteSpace(_name)) return;
+        _busy = true;
+        try
+        {
+            var created = await Books.CreateListAsync(_name, _desc, _public);
+            if (created != null)
+            {
+                _lists.Insert(0, created);
+                Toasts.Achievement(_lists.Count == 1 ? "Hoarder: craft your first chest" : $"Crafted \"{created.Name}\"", "chest");
+            }
+            _name = _desc = null;
+            _public = false;
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _busy = false; }
+    }
+
+    private async Task TogglePublic(ReadingList l)
+    {
+        l.IsPublic = !l.IsPublic;
+        try
+        {
+            await Books.UpdateListAsync(l);
+            Toasts.Info(l.IsPublic ? $"\"{l.Name}\" is now public" : $"\"{l.Name}\" is now private", l.IsPublic ? "unlock" : "lock");
+        }
+        catch (Exception ex) { l.IsPublic = !l.IsPublic; _error = ex.Message; }
+    }
+
+    private async Task Delete(ReadingList l)
+    {
+        // Click twice to confirm (avoids browser dialogs).
+        if (_confirmDelete != l.Id)
+        {
+            _confirmDelete = l.Id;
+            Toasts.Info($"Click delete again to destroy \"{l.Name}\"", "trash");
+            return;
+        }
+        try
+        {
+            await Books.DeleteListAsync(l.Id);
+            _lists.Remove(l);
+            _confirmDelete = null;
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+}

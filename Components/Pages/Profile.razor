@@ -1,0 +1,103 @@
+@page "/profile"
+@inject BookService Books
+@inject AuthService Auth
+@inject ToastService Toasts
+
+<PageTitle>Profile — BookCraft</PageTitle>
+
+<RequireLogin What="your profile">
+    <ErrorBox Message="@_error" />
+
+    @if (_loading)
+    {
+        <LoadingBlock />
+    }
+    else if (_profile != null)
+    {
+        <div class="grid lg:grid-cols-[320px_1fr] gap-8">
+            <div class="mc-panel p-6 text-center h-fit">
+                <div class="mc-slot inline-block p-3 mb-3"><PixelIcon Name="user" Size="72" /></div>
+                <h1 class="font-pixel text-sm break-words">@_profile.Username</h1>
+                <p class="text-xl mt-1">@(Auth.User?.Email)</p>
+                <p class="text-lg mt-1">Joined @_profile.CreatedAt.LocalDateTime.ToString("MMMM yyyy")</p>
+                <div class="grid grid-cols-3 gap-2 mt-5 text-center">
+                    <div class="mc-slot py-2"><div class="font-pixel text-xs">@_read</div><div class="text-base">read</div></div>
+                    <div class="mc-slot py-2"><div class="font-pixel text-xs">@_reviews</div><div class="text-base">reviews</div></div>
+                    <div class="mc-slot py-2"><div class="font-pixel text-xs">@Xp.Level(_read)</div><div class="text-base">level</div></div>
+                </div>
+            </div>
+
+            <form class="mc-glass p-6 space-y-6" @onsubmit="Save">
+                <div>
+                    <label class="mc-label" for="un">Username</label>
+                    <input id="un" class="mc-input max-w-sm" minlength="3" maxlength="24" @bind="_username" />
+                </div>
+                <div>
+                    <span class="mc-label">Favorite genres</span>
+                    <p class="text-stone-300 text-lg mb-3">Pick the ores you like mining. These boost your recommendations and float to the top of search.</p>
+                    <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3">
+                        @foreach (var g in _genres)
+                        {
+                            var on = _selected.Contains(g);
+                            <button type="button" class="mc-block @GenreStyle.Texture(g) @(on ? "is-active" : "opacity-60") aspect-square flex items-end p-1"
+                                    aria-pressed="@(on ? "true" : "false")" @onclick="() => Toggle(g)">
+                                <span class="bg-[#0e0d0d]/80 w-full text-center text-lg leading-5">@(on ? "★ " : "")@g</span>
+                            </button>
+                        }
+                    </div>
+                </div>
+                <button type="submit" class="mc-btn mc-btn-green" disabled="@_busy">Save profile</button>
+            </form>
+        </div>
+    }
+</RequireLogin>
+
+@code {
+    private BookCraft.Models.Profile? _profile;
+    private List<string> _genres = [];
+    private HashSet<string> _selected = [];
+    private string _username = "";
+    private int _read, _reviews;
+    private bool _loading = true, _busy;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsLoggedIn) return;
+        try
+        {
+            _profile = await Books.GetMyProfileAsync();
+            _genres = GenreStyle.WithKnown(await Books.GetGenresAsync());
+            _read = await Books.CountFinishedAsync();
+            _reviews = await Books.CountMyReviewsAsync();
+            if (_profile != null)
+            {
+                _username = _profile.Username;
+                _selected = _profile.FavoriteGenres.ToHashSet();
+            }
+            else _error = "Profile not found. Make sure the schema.sql trigger was created before you signed up.";
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _loading = false; }
+    }
+
+    private void Toggle(string g)
+    {
+        if (!_selected.Remove(g)) _selected.Add(g);
+    }
+
+    private async Task Save()
+    {
+        if (_username.Trim().Length < 3) { _error = "Username needs at least 3 characters."; return; }
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Books.UpdateProfileAsync(_username, _selected.ToList());
+            _profile!.Username = _username.Trim();
+            Toasts.Achievement("Profile saved", "user");
+        }
+        catch (Exception ex) { _error = ex.Message.Contains("exists") ? "That username is taken." : ex.Message; }
+        finally { _busy = false; }
+    }
+}

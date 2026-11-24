@@ -1,0 +1,130 @@
+@implements IDisposable
+@inject AuthService Auth
+@inject NavigationManager Nav
+
+<header class="sticky top-0 z-40 tex-sky">
+    <nav class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center gap-3">
+        <a href="/" class="flex items-center gap-2 shrink-0 group">
+            <PixelIcon Name="book" Size="32" />
+            <span class="mc-logo text-xl sm:text-2xl leading-none">BOOKCRAFT</span>
+        </a>
+
+        <div class="hidden lg:flex items-center gap-1 ml-4">
+            <NavLink href="" Match="NavLinkMatch.All" class="mc-nav-link">Home</NavLink>
+            <NavLink href="books" class="mc-nav-link">Browse</NavLink>
+            <NavLink href="community" class="mc-nav-link">Community</NavLink>
+        </div>
+
+        <form class="hidden md:flex flex-1 max-w-xs ml-auto" @onsubmit="QuickSearch">
+            <SearchBox @bind-Value="_q" InputClass="!py-1.5 !text-sm" WrapperClass="w-full" DropdownClass="right-0 w-[min(26rem,90vw)]" />
+        </form>
+
+        <div class="hidden lg:flex items-center gap-2">
+            @if (Auth.IsLoggedIn)
+            {
+                @* Player menu: everything personal lives here so the bar stays short. *@
+                <div class="relative">
+                    <button class="mc-nav-link flex items-center gap-2 @(_playerOpen ? "!bg-[#262423] !text-white" : "")"
+                            aria-haspopup="menu" aria-expanded="@(_playerOpen ? "true" : "false")"
+                            @onclick="() => _playerOpen = !_playerOpen">
+                        <PixelIcon Name="user" Size="22" /> <span class="max-w-[10rem] truncate">@Auth.DisplayName</span>
+                        <PixelIcon Name="caret" Size="12" Class="@(_playerOpen ? "rotate-180" : "")" />
+                    </button>
+                    @if (_playerOpen)
+                    {
+                        @* Invisible backdrop closes the menu on any outside click. *@
+                        <button class="fixed inset-0 z-40 cursor-default" aria-label="Close menu" tabindex="-1" @onclick="() => _playerOpen = false"></button>
+                        <div role="menu" class="absolute right-0 top-full mt-2 z-50 w-60 bg-[#1f1d1c] border-2 border-[#0e0d0d] shadow-[0_16px_32px_-12px_rgba(0,0,0,.8)] py-1"
+                             @onclick="() => _playerOpen = false">
+                            <div class="px-3 py-2 border-b border-[#3a3634]">
+                                <p class="text-sm text-stone-400">Signed in as</p>
+                                <p class="text-lg font-semibold text-stone-100 truncate">@Auth.DisplayName</p>
+                            </div>
+                            <a role="menuitem" href="history" class="mc-menu-item"><PixelIcon Name="book" Size="18" /> My shelves</a>
+                            <a role="menuitem" href="lists" class="mc-menu-item"><PixelIcon Name="chest" Size="18" /> My chests</a>
+                            <a role="menuitem" href="advancements" class="mc-menu-item"><PixelIcon Name="diamond" Size="18" /> Advancements</a>
+                            <a role="menuitem" href="profile" class="mc-menu-item"><PixelIcon Name="user" Size="18" /> Profile</a>
+                            <div class="border-t border-[#3a3634] my-1"></div>
+                            <button role="menuitem" class="mc-menu-item w-full" @onclick="Logout"><PixelIcon Name="door" Size="18" /> Log out</button>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <a href="login" class="mc-btn mc-btn-sm">Log in</a>
+                <a href="register" class="mc-btn mc-btn-sm mc-btn-green">Join</a>
+            }
+        </div>
+
+        <button class="lg:!hidden mc-btn mc-btn-sm ml-auto !px-2.5" @onclick="() => _open = !_open"
+                aria-label="Menu" aria-expanded="@(_open ? "true" : "false")">
+            <PixelIcon Name="menu" Size="18" />
+        </button>
+    </nav>
+
+    @if (_open)
+    {
+        <div class="lg:hidden bg-[#0f1324] border-t border-[#262c45] px-4 py-3 flex flex-col gap-1" @onclick="() => _open = false">
+            <NavLink href="" Match="NavLinkMatch.All" class="mc-nav-link">Home</NavLink>
+            <NavLink href="books" class="mc-nav-link">Browse</NavLink>
+            <NavLink href="community" class="mc-nav-link">Community</NavLink>
+            @if (Auth.IsLoggedIn)
+            {
+                <p class="mt-3 mb-1 px-3 text-sm uppercase tracking-wider text-stone-500">@Auth.DisplayName</p>
+                <NavLink href="history" class="mc-nav-link flex items-center gap-2"><PixelIcon Name="book" Size="18" /> My shelves</NavLink>
+                <NavLink href="lists" class="mc-nav-link flex items-center gap-2"><PixelIcon Name="chest" Size="18" /> My chests</NavLink>
+                <NavLink href="advancements" class="mc-nav-link flex items-center gap-2"><PixelIcon Name="diamond" Size="18" /> Advancements</NavLink>
+                <NavLink href="profile" class="mc-nav-link flex items-center gap-2"><PixelIcon Name="user" Size="18" /> Profile</NavLink>
+                <button class="mc-btn mc-btn-sm mt-2" @onclick="Logout"><PixelIcon Name="door" Size="16" /> Log out</button>
+            }
+            else
+            {
+                <NavLink href="login" class="mc-nav-link">Log in</NavLink>
+                <NavLink href="register" class="mc-nav-link">Join</NavLink>
+            }
+        </div>
+    }
+    <div class="mc-grass-strip tex-grass-side" aria-hidden="true"></div>
+</header>
+
+@code {
+    private bool _open, _playerOpen;
+    private string? _q;
+
+    protected override void OnInitialized()
+    {
+        Auth.Changed += OnAuthChanged;
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnAuthChanged() => InvokeAsync(StateHasChanged);
+
+    // Close menus whenever the page changes.
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        if (!_open && !_playerOpen) return;
+        _open = _playerOpen = false;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void QuickSearch()
+    {
+        if (string.IsNullOrWhiteSpace(_q)) return;
+        Nav.NavigateTo($"books?q={Uri.EscapeDataString(_q)}");
+        _q = null;
+    }
+
+    private async Task Logout()
+    {
+        _playerOpen = _open = false;
+        await Auth.SignOutAsync();
+        Nav.NavigateTo("/");
+    }
+
+    public void Dispose()
+    {
+        Auth.Changed -= OnAuthChanged;
+        Nav.LocationChanged -= OnLocationChanged;
+    }
+}

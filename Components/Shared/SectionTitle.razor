@@ -1,0 +1,12 @@
+<div class="flex items-end justify-between gap-4 mb-5 flex-wrap">
+    <h2 class="font-pixel text-sm sm:text-base text-stone-100 flex items-center gap-3">
+        <PixelIcon Name="@Icon" Size="28" /> @Text
+    </h2>
+    @ChildContent
+</div>
+
+@code {
+    [Parameter] public string Text { get; set; } = "";
+    [Parameter] public string Icon { get; set; } = "book";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

@@ -1,0 +1,35 @@
+<div class="inline-flex items-center gap-2" @onmouseleave="() => _hover = 0">
+    @for (var i = 1; i <= 5; i++)
+    {
+        var v = i;
+        var lit = v <= (_hover > 0 ? _hover : Value);
+        <button type="button" class="mc-gem mc-gem-lg transition-transform hover:scale-125"
+                style="--fill:@(lit ? "100%" : "0%")"
+                aria-label="@($"{v} emeralds")"
+                @onclick="() => Pick(v)" @onmouseenter="() => _hover = v"></button>
+    }
+    <span class="ml-2 text-xl w-28">@Label(_hover > 0 ? _hover : Value)</span>
+</div>
+
+@code {
+    [Parameter] public int Value { get; set; }
+    [Parameter] public EventCallback<int> ValueChanged { get; set; }
+
+    private int _hover;
+
+    private async Task Pick(int v)
+    {
+        Value = v;
+        await ValueChanged.InvokeAsync(v);
+    }
+
+    private static string Label(int v) => v switch
+    {
+        1 => "Dirt tier",
+        2 => "Stone tier",
+        3 => "Iron tier",
+        4 => "Gold tier",
+        5 => "Diamond tier!",
+        _ => "Pick a rating",
+    };
+}

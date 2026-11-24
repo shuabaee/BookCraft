@@ -1,0 +1,191 @@
+@page "/books/ol/{WorkId}"
+@inject OpenLibraryService OpenLibrary
+@inject BookService Books
+@inject AuthService Auth
+@inject ToastService Toasts
+@inject NavigationManager Nav
+
+@* Details for a book that lives on Open Library but isn't in the BookCraft catalog yet. *@
+
+<PageTitle>@(_book?.Title ?? "Book") — BookCraft</PageTitle>
+
+<ErrorBox Message="@_error" />
+
+@if (_loading)
+{
+    <LoadingBlock Text="Asking Open Library..." />
+}
+else if (_book == null)
+{
+    <div class="mc-glass p-10 text-center">
+        <h1 class="font-pixel text-base mb-4">Book not found</h1>
+        <p class="text-xl text-stone-300 mb-6">Open Library doesn't have this book, or couldn't be reached.</p>
+        <a href="books" class="mc-btn">Back to library</a>
+    </div>
+}
+else
+{
+    <a href="books" class="text-stone-300 text-xl hover:text-mcyellow">← Back to library</a>
+
+    <div class="grid md:grid-cols-[300px_1fr] gap-8 mt-4">
+        @* ---------- Left column: stays in view while you scroll on desktop ---------- *@
+        <div class="space-y-5 md:sticky md:top-24 self-start">
+            <div class="w-full max-w-[240px] mx-auto md:max-w-none aspect-[2/3] border-2 border-[#0e0d0d] bg-[#0e0d0d] shadow-[0_18px_40px_-16px_rgba(0,0,0,.8)]">
+                <BookCover Book="_asBook" Large="true" />
+            </div>
+            <div class="hidden md:block"><BuyLinks Book="_asBook" /></div>
+        </div>
+
+        @* ---------- Right column ---------- *@
+        <div class="space-y-6 min-w-0">
+            <div class="mc-glass p-6">
+                <a href="books?genre=@Uri.EscapeDataString(_book.Genre)"
+                   class="inline-flex items-center gap-2 mb-3 text-lg px-2 border-2 border-[#0e0d0d] @GenreStyle.Texture(_book.Genre)">
+                    <span class="bg-[#0e0d0d]/80 px-2">@_book.Genre · @GenreStyle.Block(_book.Genre)</span>
+                </a>
+                <h1 class="font-pixel text-lg sm:text-2xl leading-tight text-stone-100">@_book.Title</h1>
+                <p class="text-2xl mt-2 text-stone-200">
+                    by <a class="text-mcyellow hover:underline" href="books?author=@Uri.EscapeDataString(_book.Author)">@_book.Author</a>
+                    @if (_book.PublishedYear != null) { <span class="text-stone-400"> · @_book.PublishedYear</span> }
+                </p>
+
+                @* Actions *@
+                <div class="mt-5 flex flex-wrap items-center gap-2">
+                    @if (Auth.IsLoggedIn)
+                    {
+                        <button class="mc-btn mc-btn-green" disabled="@_busy" @onclick="Import">
+                            <PixelIcon Name="plus" Size="20" /> @(_busy ? "Adding..." : "Add to BookCraft")
+                        </button>
+                    }
+                    else
+                    {
+                        <a class="mc-btn" href="login?returnUrl=@Uri.EscapeDataString(CurrentPath)">Log in to add this book</a>
+                    }
+                    <a class="mc-btn mc-btn-sm" href="@_book.Url" target="_blank" rel="noopener"><PixelIcon Name="compass" Size="16" /> View on Open Library</a>
+                </div>
+
+                @if (_descLoading)
+                {
+                    <p class="mt-4 text-xl text-stone-400">Loading description...</p>
+                }
+                else if (!string.IsNullOrWhiteSpace(_description))
+                {
+                    <p class="mt-6 pt-5 border-t border-[#3a3634] text-xl leading-7 text-stone-200 max-w-prose whitespace-pre-line">@_description</p>
+                }
+                else
+                {
+                    <p class="mt-4 text-xl text-stone-400">Open Library has no description for this book.</p>
+                }
+
+                @if (_book.Subjects.Count > 0)
+                {
+                    <div class="mt-4 flex flex-wrap gap-2">
+                        @foreach (var s in _book.Subjects)
+                        {
+                            <span class="px-2 border-2 border-[#0e0d0d] bg-[#0e0d0d]/60 text-stone-300 text-base">@s</span>
+                        }
+                    </div>
+                }
+                @if (!string.IsNullOrWhiteSpace(_book.Isbn))
+                {
+                    <p class="mt-3 text-stone-500 text-base">ISBN @_book.Isbn</p>
+                }
+
+            </div>
+
+            <div class="mc-panel p-5 text-xl">
+                <h2 class="font-pixel text-xs mb-3">No ratings yet</h2>
+                <p>Add this book to start rating it, writing reviews, marking it as read and stashing it in chests.</p>
+            </div>
+        </div>
+    </div>
+
+    @* On phones the shop links come after the book info instead of before it. *@
+    <div class="md:hidden mt-8"><BuyLinks Book="_asBook" /></div>
+
+    <section class="mt-14">
+        <SectionTitle Text="@($"More {_book.Genre}")" Icon="pick" />
+        <OpenLibraryGrid Books="_similar" Loading="_similarLoading" Error="@_similarError" EmptyText="Nothing else to suggest right now." />
+    </section>
+}
+
+@code {
+    [Parameter] public string WorkId { get; set; } = "";
+    [Parameter, SupplyParameterFromQuery] public string? Genre { get; set; }
+
+    private OpenLibraryBook? _book;
+    private Book _asBook = new();
+    private string? _description, _error, _similarError;
+    private List<OpenLibraryBook> _similar = [];
+    private bool _loading = true, _descLoading, _similarLoading, _busy;
+
+    private string CurrentPath => Nav.ToBaseRelativePath(Nav.Uri);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loading = true;
+        _error = null;
+        _book = null;
+        _description = null;
+        _similar = [];
+        try
+        {
+            _book = await OpenLibrary.GetWorkAsync(WorkId);
+            if (_book == null) return;
+
+            // Keep the genre the card showed (e.g. "Horror" when browsing Horror).
+            if (!string.IsNullOrWhiteSpace(Genre)) _book.Genre = Genre;
+            _asBook = _book.ToBook();
+
+            // Already in the catalog? Go to the real page (reviews, chests, etc.).
+            var existing = await Books.FindExistingAsync(_book.Title, _book.Author, _book.Isbns);
+            if (existing != null)
+            {
+                Nav.NavigateTo($"books/{existing.Id}", replace: true);
+                return;
+            }
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _loading = false; }
+
+        if (_book == null) return;
+        StateHasChanged();
+        await Task.WhenAll(LoadDescriptionAsync(_book), LoadSimilarAsync(_book));
+    }
+
+    private async Task LoadDescriptionAsync(OpenLibraryBook book)
+    {
+        _descLoading = true;
+        try { _description = await OpenLibrary.GetDescriptionAsync(book.WorkKey); }
+        catch { _description = null; }
+        finally { _descLoading = false; StateHasChanged(); }
+    }
+
+    private async Task LoadSimilarAsync(OpenLibraryBook book)
+    {
+        _similarLoading = true;
+        _similarError = null;
+        try
+        {
+            var found = (await OpenLibrary.GetByGenreAsync(book.Genre, 24)).Where(b => b.WorkKey != book.WorkKey);
+            _similar = OpenLibraryService.ExcludeCatalog(found, await Books.GetBooksAsync()).Take(6).ToList();
+        }
+        catch (Exception ex) { _similarError = ex.Message; }
+        finally { _similarLoading = false; StateHasChanged(); }
+    }
+
+    private async Task Import()
+    {
+        if (_book == null) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            var id = await Books.ImportFromOpenLibraryAsync(_book, OpenLibrary);
+            Toasts.Achievement($"Crafted \"{_book.Title}\"", "book");
+            Nav.NavigateTo(id > 0 ? $"books/{id}" : "books");
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _busy = false; }
+    }
+}

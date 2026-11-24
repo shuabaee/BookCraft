@@ -1,0 +1,62 @@
+@page "/community"
+@inject BookService Books
+
+<PageTitle>Community — BookCraft</PageTitle>
+
+<SectionTitle Text="Community chests" Icon="unlock">
+    <span class="text-stone-300 text-lg">Public reading lists shared by players</span>
+</SectionTitle>
+
+<ErrorBox Message="@_error" />
+
+@if (_loading)
+{
+    <LoadingBlock />
+}
+else if (_lists.Count == 0)
+{
+    <div class="mc-glass p-10 text-center text-2xl text-stone-300">
+        No public chests yet. Make one of yours public in <a href="lists" class="text-mcyellow underline">My chests</a>.
+    </div>
+}
+else
+{
+    <div class="mb-5 max-w-md">
+        <input class="mc-input" placeholder="Filter by name or player..." @bind="_filter" @bind:event="oninput" aria-label="Filter lists" />
+    </div>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+        @foreach (var l in Filtered)
+        {
+            <a href="lists/@l.Id" @key="l.Id" class="mc-glass p-4 flex items-start gap-3 group mc-card">
+                <div class="mc-slot p-2"><PixelIcon Name="chest" Size="40" /></div>
+                <div class="min-w-0">
+                    <h3 class="font-pixel text-[10px] leading-5 text-stone-100 group-hover:text-mcyellow break-words">@l.Name</h3>
+                    <p class="text-lg text-stone-300">by <span class="text-mcyellow">@(l.Owner?.Username ?? "player")</span></p>
+                    <p class="text-lg text-stone-400">@(l.ItemCount == 1 ? "1 book" : $"{l.ItemCount} books")</p>
+                    @if (!string.IsNullOrWhiteSpace(l.Description))
+                    {
+                        <p class="text-base text-stone-400 line-clamp-2 mt-1">@l.Description</p>
+                    }
+                </div>
+            </a>
+        }
+    </div>
+}
+
+@code {
+    private List<ReadingList> _lists = [];
+    private bool _loading = true;
+    private string? _error, _filter;
+
+    private IEnumerable<ReadingList> Filtered => string.IsNullOrWhiteSpace(_filter)
+        ? _lists
+        : _lists.Where(l => l.Name.Contains(_filter, StringComparison.OrdinalIgnoreCase)
+                         || (l.Owner?.Username ?? "").Contains(_filter, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { _lists = await Books.GetPublicListsAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _loading = false; }
+    }
+}

@@ -1,0 +1,16 @@
+@page "/search"
+@inject NavigationManager Nav
+
+@* Search now lives on the Browse page. Old /search links (bookmarks, history) land there. *@
+
+@code {
+    [Parameter, SupplyParameterFromQuery] public string? Q { get; set; }
+    [Parameter, SupplyParameterFromQuery] public string? Mode { get; set; }
+
+    protected override void OnInitialized() =>
+        Nav.NavigateTo(Nav.GetUriWithQueryParameters("books", new Dictionary<string, object?>
+        {
+            ["q"] = string.IsNullOrWhiteSpace(Q) ? null : Q,
+            ["mode"] = Mode is "title" or "author" ? Mode : null,
+        }), replace: true);
+}

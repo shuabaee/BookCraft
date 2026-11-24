@@ -1,0 +1,71 @@
+@inject IWebHostEnvironment Env
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <title>BookCraft</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Pixelify+Sans:wght@500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+
+    @* Tailwind (Play CDN) + BookCraft palette and type scale *@
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        grass: '#5b8731', dirt: '#866043', plank: '#9c7f4e',
+                        diamond: '#4aedd9', gold: '#f2c94c', emerald: '#3fcf6a', redstone: '#d9534f',
+                        lapis: '#8fb0ff', obsidian: '#1b1429', mcyellow: '#f2c94c',
+                        // Warm greys tuned for contrast on the #171615 page and #262423 surfaces.
+                        stone: {
+                            100: '#f4efe9', 200: '#e3dcd6', 300: '#c9c1ba', 400: '#aaa29b',
+                            500: '#948c85', 600: '#6f6863', 700: '#4a4542', 800: '#302d2b', 900: '#1c1a19'
+                        }
+                    },
+                    fontFamily: {
+                        pixel: ['"Pixelify Sans"', '"Noto Sans"', 'sans-serif'],
+                        sans: ['"Noto Sans"', 'system-ui', 'sans-serif']
+                    },
+                    // The markup was sized for the old pixel body font (VT323), which renders small.
+                    // Remap the small steps so the same classes read comfortably in Noto Sans.
+                    fontSize: {
+                        sm: ['0.8125rem', '1.25rem'],
+                        base: ['0.875rem', '1.4rem'],
+                        lg: ['0.9375rem', '1.45rem'],
+                        xl: ['1rem', '1.55rem'],
+                        '2xl': ['1.125rem', '1.65rem'],
+                        '3xl': ['1.375rem', '1.85rem']
+                    }
+                }
+            }
+        }
+    </script>
+    @* ?v= changes whenever the file changes, so browsers never keep an old copy. *@
+    <link rel="stylesheet" href="@Versioned("css/textures.css")" />
+    <link rel="stylesheet" href="@Versioned("css/minecraft.css")" />
+    <HeadOutlet @rendermode="new InteractiveServerRenderMode(prerender: false)" />
+</head>
+<body>
+    <Routes @rendermode="new InteractiveServerRenderMode(prerender: false)" />
+
+    <div id="blazor-error-ui">
+        Something broke. Creeper-level trouble.
+        <a href="" class="reload">Reload</a>
+        <a class="dismiss">✕</a>
+    </div>
+    <script src="_framework/blazor.web.js"></script>
+</body>
+</html>
+
+@code {
+    private string Versioned(string path)
+    {
+        var file = Env.WebRootFileProvider.GetFileInfo(path);
+        return file.Exists ? $"{path}?v={file.LastModified.ToUnixTimeSeconds()}" : path;
+    }
+}

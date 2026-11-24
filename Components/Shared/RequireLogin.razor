@@ -1,0 +1,24 @@
+@inject AuthService Auth
+@inject NavigationManager Nav
+
+@if (Auth.IsLoggedIn)
+{
+    @ChildContent
+}
+else
+{
+    <div class="mc-panel max-w-lg mx-auto p-8 text-center mt-6">
+        <PixelIcon Name="lock" Size="48" Class="mx-auto block mb-4" />
+        <h1 class="font-pixel text-sm mb-3">You need to spawn in first</h1>
+        <p class="text-2xl mb-6">Log in to use @What.</p>
+        <div class="flex gap-3 justify-center">
+            <a class="mc-btn" href="login?returnUrl=@Uri.EscapeDataString(Nav.ToBaseRelativePath(Nav.Uri))">Log in</a>
+            <a class="mc-btn mc-btn-green" href="register">Create account</a>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public string What { get; set; } = "this page";
+}

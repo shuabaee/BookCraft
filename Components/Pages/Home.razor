@@ -1,0 +1,195 @@
+@page "/"
+@inject BookService Books
+@inject AuthService Auth
+@inject OpenLibraryService OpenLibrary
+@inject PicksService Picks
+
+<PageTitle>BookCraft — Home</PageTitle>
+
+@if (Auth.IsLoggedIn)
+{
+    @* ---------- Returning player: a slim banner, so their books come first ---------- *@
+    <section class="relative tex-bookshelf border-2 border-[#0e0d0d] mb-10 overflow-hidden" style="background-size:96px 96px">
+        <div class="bg-gradient-to-r from-[#0e0d0d]/90 via-[#0e0d0d]/85 to-[#0e0d0d]/75 px-6 py-6 flex flex-col md:flex-row md:items-center gap-5">
+            <div class="flex-1 min-w-0">
+                <h1 class="font-pixel text-base sm:text-2xl text-stone-100 mc-shadow-dark truncate">Welcome back, @Auth.DisplayName</h1>
+                <p class="text-lg text-stone-300 mt-1">@_splash</p>
+            </div>
+            <div class="w-full md:w-80 shrink-0">
+                @if (!_loading) { <XpBar BooksRead="_booksRead" /> }
+            </div>
+        </div>
+    </section>
+}
+else
+{
+    @* ---------- Newcomer hero ---------- *@
+    <section class="relative tex-bookshelf border-2 border-[#0e0d0d] mb-14 overflow-hidden" style="background-size:96px 96px">
+        <div class="bg-gradient-to-b from-[#0e0d0d]/85 via-[#0e0d0d]/80 to-[#171615]/95 px-6 py-16 sm:py-24 text-center">
+            <div class="relative inline-block">
+                <h1 class="mc-logo text-3xl sm:text-5xl md:text-6xl">BOOKCRAFT</h1>
+                <span class="mc-splash absolute -right-4 sm:-right-20 -bottom-7 text-sm sm:text-base">@_splash</span>
+            </div>
+            <p class="mt-10 text-2xl sm:text-3xl text-stone-100 max-w-xl mx-auto mc-shadow-dark text-balance">
+                Rate books, stash them in chests, and let the server find your next great read.
+            </p>
+            <div class="mt-8 flex flex-wrap gap-3 justify-center">
+                <a href="books" class="mc-btn"><PixelIcon Name="book" Size="20" /> Browse books</a>
+                <a href="register" class="mc-btn mc-btn-green"><PixelIcon Name="plus" Size="20" /> Join the server</a>
+            </div>
+        </div>
+    </section>
+}
+
+<ErrorBox Message="@_error" />
+
+@if (_loading)
+{
+    <LoadingBlock />
+}
+else
+{
+    @if (_reading.Count > 0)
+    {
+        <section class="mb-14">
+            <SectionTitle Text="Continue reading" Icon="book">
+                <a href="shelves" class="text-mcyellow text-lg hover:underline">All shelves →</a>
+            </SectionTitle>
+            <BookGrid Books="_reading" />
+        </section>
+    }
+    @if (_upNext.Count > 0)
+    {
+        <section class="mb-14">
+            <SectionTitle Text="Up next" Icon="star">
+                <span class="text-stone-300 text-lg">From your Want to read shelf</span>
+            </SectionTitle>
+            <BookGrid Books="_upNext" />
+        </section>
+    }
+
+    <section class="mb-14">
+        <SectionTitle Text="@(Auth.IsLoggedIn ? $"Picked for {Auth.DisplayName}" : "Top rated on the server")" Icon="star">
+            @if (Auth.IsLoggedIn)
+            {
+                <span class="text-stone-300 text-lg">Based on what you read, rate and search. Hover a book to see why.</span>
+            }
+            else
+            {
+                <a href="register" class="text-mcyellow text-lg underline">Log in for personal picks →</a>
+            }
+        </SectionTitle>
+        @if (_recs.Count == 0 && _onlinePicks.Count == 0)
+        {
+            <BookGrid Books="_recs" EmptyText="@(Auth.IsLoggedIn
+                ? "Rate a few books or pick favorite genres on your profile, and your picks will show up here."
+                : "No rated books yet. Add one from Trending below!")" />
+        }
+        else
+        {
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
+                @foreach (var b in _recs)
+                {
+                    <BookCard @key="b.Id" Book="b" Reason="@(Auth.IsLoggedIn ? b.Reason : null)" />
+                }
+                @foreach (var ol in _onlinePicks)
+                {
+                    <OpenLibraryCard @key="ol.WorkKey" Book="ol" ShowReason="true" />
+                }
+            </div>
+        }
+    </section>
+
+    <section class="mb-14">
+        <SectionTitle Text="Trending this week" Icon="compass">
+            <span class="text-stone-300 text-lg">What readers everywhere are opening right now.</span>
+        </SectionTitle>
+        <OpenLibraryGrid Books="_trending" Error="@_trendingError" EmptyText="You already have every trending book!" />
+    </section>
+
+    <section class="mb-14">
+        <SectionTitle Text="Mine by genre" Icon="pick" />
+        <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-4">
+            @foreach (var g in _genres)
+            {
+                <GenreBlock Genre="@g" />
+            }
+        </div>
+    </section>
+
+    <section class="mb-14">
+        <SectionTitle Text="Most rated" Icon="diamond">
+            <a href="books?sort=popular" class="mc-btn mc-btn-sm">See all</a>
+        </SectionTitle>
+        <BookGrid Books="_popular" />
+    </section>
+
+    <section>
+        <SectionTitle Text="Freshly crafted" Icon="torch">
+            @if (Auth.IsLoggedIn)
+            {
+                <a href="books/new" class="mc-btn mc-btn-sm mc-btn-green"><PixelIcon Name="plus" Size="16" /> Add a book</a>
+            }
+        </SectionTitle>
+        <BookGrid Books="_newest" />
+    </section>
+}
+
+@code {
+    private string _splash = Splash.Random();
+    private bool _loading = true;
+    private string? _error;
+    private List<Book> _recs = [], _popular = [], _newest = [], _reading = [], _upNext = [];
+    private List<OpenLibraryBook> _trending = [], _onlinePicks = [];
+    private string? _trendingError;
+    private List<string> _genres = [];
+    private int _booksRead;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var recs = Books.GetRecommendationsAsync(12);
+            var popular = Books.GetBooksAsync(sort: "popular", limit: 6);
+            var newest = Books.GetBooksAsync(sort: "newest", limit: 6);
+            var genres = Books.GetGenresAsync();
+            var history = Books.GetHistoryAsync();
+            var trending = LoadTrendingAsync();
+            await Task.WhenAll(recs, popular, newest, genres, history, trending);
+
+            _recs = recs.Result;
+            _popular = popular.Result;
+            _newest = newest.Result;
+            _genres = GenreStyle.WithKnown(genres.Result);
+            _booksRead = history.Result.Count(h => h.Status == Shelf.Finished);
+            _reading = history.Result.Where(h => h.Status == Shelf.Reading && h.Book != null).Select(h => h.Book!).Take(6).ToList();
+            _upNext = history.Result.Where(h => h.Status == Shelf.Want && h.Book != null).Select(h => h.Book!).Take(6).ToList();
+            var catalog = await Books.GetBooksAsync();
+
+            // The catalog runs out of unread books quickly, so fill personal picks from Open Library.
+            if (Auth.IsLoggedIn && _recs.Count < 12)
+            {
+                try { _onlinePicks = await Picks.GetOnlinePicksAsync(12 - _recs.Count, catalog); }
+                catch { _onlinePicks = []; }
+            }
+
+            var picked = _onlinePicks.Select(p => p.WorkKey).ToHashSet();
+            _trending = OpenLibraryService.ExcludeCatalog(trending.Result, catalog)
+                .Where(t => !picked.Contains(t.WorkKey)).Take(12).ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task<List<OpenLibraryBook>> LoadTrendingAsync()
+    {
+        try { return await OpenLibrary.GetTrendingAsync(24); }
+        catch (Exception ex) { _trendingError = ex.Message; return []; }
+    }
+}

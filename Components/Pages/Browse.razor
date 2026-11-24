@@ -1,0 +1,302 @@
+@page "/books"
+@inject BookService Books
+@inject NavigationManager Nav
+@inject AuthService Auth
+@inject OpenLibraryService OpenLibrary
+
+@* One page to find books: search by title/author, and/or filter by genre and author. *@
+
+<PageTitle>@(HasQuery ? $"\"{Q}\" — BookCraft" : "Browse — BookCraft")</PageTitle>
+
+<div class="mc-glass p-5 sm:p-6 mb-8">
+    <form class="flex flex-col sm:flex-row gap-3" @onsubmit="Submit">
+        <SearchBox @bind-Value="_input" Mode="@_mode" Placeholder="Search by title or author..." InputClass="!text-2xl" WrapperClass="flex-1" />
+        <select class="mc-input sm:!w-44" @bind="_mode" aria-label="Search in">
+            <option value="all">Title + Author</option>
+            <option value="title">Title only</option>
+            <option value="author">Author only</option>
+        </select>
+        <button class="mc-btn mc-btn-green" type="submit">Search</button>
+    </form>
+
+    @if (_recent.Count > 0)
+    {
+        <div class="mt-4 flex flex-wrap items-center gap-2">
+            <span class="text-stone-400 text-lg mr-1">Recent:</span>
+            @foreach (var r in _recent)
+            {
+                <button class="mc-btn mc-btn-sm" @onclick="() => Go(r, Genre, Author, Sort)">@r</button>
+            }
+        </div>
+    }
+</div>
+
+<SectionTitle Text="@Heading" Icon="book">
+    <div class="flex items-center gap-2">
+        @if (HasQuery)
+        {
+            <button class="mc-btn mc-btn-sm" @onclick="() => Go(null, Genre, Author, Sort)">✕ Clear search</button>
+        }
+        @if (Auth.IsLoggedIn)
+        {
+            <a href="books/new" class="mc-btn mc-btn-sm mc-btn-green"><PixelIcon Name="plus" Size="16" /> Add a book</a>
+        }
+    </div>
+</SectionTitle>
+
+<ErrorBox Message="@_error" />
+
+<div class="grid lg:grid-cols-[260px_1fr] gap-8">
+    <aside class="mc-glass p-4 h-fit lg:sticky lg:top-28 space-y-5">
+        <div>
+            <label class="mc-label text-stone-200" for="sort">Sort by</label>
+            <select id="sort" class="mc-input" value="@(Sort ?? "top")" @onchange="e => Go(Q, Genre, Author, e.Value?.ToString())">
+                <option value="top">Top rated</option>
+                <option value="popular">Most rated</option>
+                <option value="title">Title A–Z</option>
+                <option value="year">Newest published</option>
+                <option value="newest">Recently added</option>
+            </select>
+        </div>
+        <div>
+            <label class="mc-label text-stone-200" for="author">Author</label>
+            <select id="author" class="mc-input" value="@(Author ?? "")" @onchange="e => Go(Q, Genre, e.Value?.ToString(), Sort)">
+                <option value="">All authors</option>
+                @foreach (var a in _authors)
+                {
+                    <option value="@a">@a</option>
+                }
+            </select>
+        </div>
+        <div>
+            <span class="mc-label text-stone-200">Genre</span>
+            <div class="flex flex-wrap gap-2">
+                <button class="mc-btn mc-btn-sm @(string.IsNullOrEmpty(Genre) ? "mc-btn-gold" : "")" @onclick="() => Go(Q, null, Author, Sort)">All</button>
+                @foreach (var g in _genres)
+                {
+                    <button class="mc-btn mc-btn-sm @(g == Genre ? "mc-btn-gold" : "")" @onclick="() => Go(Q, g, Author, Sort)">
+                        <span class="inline-block w-3 h-3 border border-[#0e0d0d]" style="background:@GenreStyle.Accent(g)"></span> @g
+                        @if (_favorites.Contains(g)) { <span title="Your favorite genre">★</span> }
+                    </button>
+                }
+            </div>
+        </div>
+        @if (!string.IsNullOrEmpty(Genre) || !string.IsNullOrEmpty(Author))
+        {
+            <button class="mc-btn mc-btn-sm mc-btn-red w-full" @onclick="() => Go(Q, null, null, Sort)">Clear filters</button>
+        }
+    </aside>
+
+    <div>
+        @if (_loading)
+        {
+            <div class="mc-skeleton h-4 w-24 mb-5"></div>
+            <SkeletonCards Grid="true" Count="12" />
+        }
+        else
+        {
+            var total = _books.Count + _olBooks.Count;
+            <p class="text-stone-300 text-xl mb-4">@(total == 1 ? "1 book" : $"{total} books")@(_olLoading ? " so far..." : "")</p>
+            @if (total == 0 && !_olLoading)
+            {
+                <div class="mc-glass p-8 text-center text-2xl text-stone-300">
+                    @if (HasQuery)
+                    {
+                        <text>No books found. Try fewer words, or <a class="text-mcyellow underline" href="books/new">add it yourself</a>.</text>
+                    }
+                    else
+                    {
+                        <text>No books match these filters.</text>
+                    }
+                    @if (_olError != null)
+                    {
+                        <p class="text-lg mt-2 text-stone-400">(Couldn't load more books: @_olError)</p>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
+                    @foreach (var b in _books)
+                    {
+                        <BookCard @key="b.Id" Book="b" />
+                    }
+                    @foreach (var ol in _olBooks)
+                    {
+                        <OpenLibraryCard @key="ol.WorkKey" Book="ol" />
+                    }
+                    @if (_olLoading || _loadingMore)
+                    {
+                        <SkeletonCards Count="@(_olLoading ? 12 : 6)" />
+                    }
+                </div>
+            }
+            @if (!_olLoading && !_loadingMore && _olHasMore && total > 0)
+            {
+                <div class="mt-8 flex flex-col items-center gap-2">
+                    @if (_moreError != null)
+                    {
+                        <p class="text-base text-stone-400">Couldn't load more: @_moreError</p>
+                    }
+                    <button class="mc-btn" @onclick="LoadMore">
+                        <PixelIcon Name="pick" Size="18" /> Load more
+                    </button>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, SupplyParameterFromQuery] public string? Q { get; set; }
+    [Parameter, SupplyParameterFromQuery] public string? Mode { get; set; }
+    [Parameter, SupplyParameterFromQuery] public string? Genre { get; set; }
+    [Parameter, SupplyParameterFromQuery] public string? Author { get; set; }
+    [Parameter, SupplyParameterFromQuery] public string? Sort { get; set; }
+
+    private List<Book> _books = [];
+    private List<OpenLibraryBook> _olBooks = [];
+    private bool _olLoading, _olHasMore, _loadingMore;
+    private string? _olError, _moreError;
+    private int _olFetched;                // raw Open Library results asked for so far (next offset)
+    private List<Book> _catalog = [];      // whole catalog, so we never offer a duplicate
+    private const int PageSize = 24;
+
+    private List<string> _genres = [], _authors = [], _recent = [];
+    private HashSet<string> _favorites = new(StringComparer.OrdinalIgnoreCase);
+    private string? _input, _lastLogged;
+    private string _mode = "all";
+    private bool _loading = true;
+    private string? _error;
+
+    private bool HasQuery => !string.IsNullOrWhiteSpace(Q);
+
+    private string Heading =>
+        HasQuery ? $"Results for \"{Q}\""
+        : !string.IsNullOrEmpty(Author) ? $"Books by {Author}"
+        : !string.IsNullOrEmpty(Genre) ? $"{Genre} books"
+        : "Browse the library";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _genres = GenreStyle.WithKnown(await Books.GetGenresAsync());
+            _authors = await Books.GetAuthorsAsync();
+            var profile = await Books.GetMyProfileAsync();
+            if (profile != null) _favorites = new(profile.FavoriteGenres, StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _input = Q;
+        _mode = Mode is "title" or "author" ? Mode : "all";
+        _loading = true;
+        _error = null;
+        _olLoading = true;
+        _olError = null;
+        _moreError = null;
+        _olBooks = [];
+        _olFetched = 0;
+        _olHasMore = false;
+
+        var ol = LoadOpenLibraryAsync(0);
+        try
+        {
+            if (HasQuery)
+            {
+                // Each new search feeds the recommendations, once per query.
+                if (!string.Equals(_lastLogged, Q, StringComparison.OrdinalIgnoreCase))
+                {
+                    _lastLogged = Q;
+                    await Books.LogSearchAsync(Q!);
+                }
+                _books = SortBooks((await Books.SearchAsync(Q!, _mode))
+                    .Where(b => string.IsNullOrEmpty(Genre) || string.Equals(b.Genre, Genre, StringComparison.OrdinalIgnoreCase))
+                    .Where(b => string.IsNullOrEmpty(Author) || string.Equals(b.Author, Author, StringComparison.OrdinalIgnoreCase)));
+            }
+            else
+            {
+                _books = await Books.GetBooksAsync(Genre, Author, Sort ?? "top");
+            }
+
+            _recent = (await Books.GetSearchHistoryAsync(30))
+                .Select(s => s.Query).Distinct(StringComparer.OrdinalIgnoreCase).Take(8).ToList();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _loading = false; }
+
+        // Catalog books show first; Open Library fills in when it answers.
+        StateHasChanged();
+        try
+        {
+            var unfiltered = !HasQuery && string.IsNullOrEmpty(Genre) && string.IsNullOrEmpty(Author);
+            _catalog = unfiltered ? _books : await Books.GetBooksAsync();
+            _olBooks = Prepare(await ol);
+        }
+        catch (Exception ex) { _olError = ex.Message; _olBooks = []; }
+        finally { _olLoading = false; }
+    }
+
+    private async Task LoadMore()
+    {
+        _loadingMore = true;
+        _moreError = null;
+        try
+        {
+            var seen = _olBooks.Select(b => b.WorkKey).ToHashSet();
+            _olBooks.AddRange(Prepare(await LoadOpenLibraryAsync(_olFetched)).Where(b => seen.Add(b.WorkKey)));
+        }
+        catch (Exception ex) { _moreError = ex.Message; }
+        finally { _loadingMore = false; }
+    }
+
+    /// <summary>Records paging, applies the page's filters, and drops books already in the catalog.</summary>
+    private List<OpenLibraryBook> Prepare(List<OpenLibraryBook> page)
+    {
+        _olFetched += PageSize;
+        _olHasMore = page.Count >= PageSize;
+        IEnumerable<OpenLibraryBook> found = page;
+        if (HasQuery)
+        {
+            // Narrow online results to the same filters (genre is a best guess for online books).
+            found = found
+                .Where(o => string.IsNullOrEmpty(Genre) || string.Equals(o.Genre, Genre, StringComparison.OrdinalIgnoreCase))
+                .Where(o => string.IsNullOrEmpty(Author) || o.Author.Contains(Author, StringComparison.OrdinalIgnoreCase));
+        }
+        return OpenLibraryService.ExcludeCatalog(found, _catalog);
+    }
+
+    private Task<List<OpenLibraryBook>> LoadOpenLibraryAsync(int offset) =>
+        HasQuery ? OpenLibrary.SearchAsync(Q!, _mode, PageSize, offset)
+        : !string.IsNullOrEmpty(Author) ? OpenLibrary.SearchAsync(Author, "author", PageSize, offset)
+        : !string.IsNullOrEmpty(Genre) ? OpenLibrary.GetByGenreAsync(Genre, PageSize, offset)
+        : OpenLibrary.GetTrendingAsync(PageSize, offset);
+
+    /// <summary>Search results honour the Sort menu; "top" puts your favorite genres first.</summary>
+    private List<Book> SortBooks(IEnumerable<Book> books) => (Sort ?? "top") switch
+    {
+        "title" => books.OrderBy(b => b.Title).ToList(),
+        "popular" => books.OrderByDescending(b => b.RatingCount).ThenByDescending(b => b.AvgRating).ToList(),
+        "year" => books.OrderByDescending(b => b.PublishedYear ?? int.MinValue).ToList(),
+        "newest" => books.OrderByDescending(b => b.CreatedAt).ToList(),
+        _ => books.OrderByDescending(b => _favorites.Contains(b.Genre)).ThenByDescending(b => b.AvgRating).ToList(),
+    };
+
+    private void Submit() => Go(string.IsNullOrWhiteSpace(_input) ? null : _input, Genre, Author, Sort);
+
+    private void Go(string? q, string? genre, string? author, string? sort)
+    {
+        var url = Nav.GetUriWithQueryParameters("books", new Dictionary<string, object?>
+        {
+            ["q"] = string.IsNullOrWhiteSpace(q) ? null : q.Trim(),
+            ["mode"] = string.IsNullOrWhiteSpace(q) || _mode == "all" ? null : _mode,
+            ["genre"] = string.IsNullOrEmpty(genre) ? null : genre,
+            ["author"] = string.IsNullOrEmpty(author) ? null : author,
+            ["sort"] = string.IsNullOrEmpty(sort) || sort == "top" ? null : sort,
+        });
+        Nav.NavigateTo(url);
+    }
+}

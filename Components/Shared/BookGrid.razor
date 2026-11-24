@@ -1,0 +1,22 @@
+@if (Books.Count == 0)
+{
+    <div class="mc-glass p-8 text-center text-2xl text-stone-300">
+        <PixelIcon Name="chest" Size="40" Class="mx-auto mb-3 block" />
+        @EmptyText
+    </div>
+}
+else
+{
+    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
+        @foreach (var b in Books)
+        {
+            <BookCard @key="b.Id" Book="b" Reason="@(ShowReasons ? b.Reason : null)" />
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public List<Book> Books { get; set; } = [];
+    [Parameter] public bool ShowReasons { get; set; }
+    [Parameter] public string EmptyText { get; set; } = "Nothing here yet.";
+}

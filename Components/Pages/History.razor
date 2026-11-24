@@ -1,0 +1,190 @@
+@page "/history"
+@page "/shelves"
+@inject BookService Books
+@inject AuthService Auth
+@inject ToastService Toasts
+
+<PageTitle>My shelves — BookCraft</PageTitle>
+
+<RequireLogin What="your shelves">
+    <SectionTitle Text="My shelves" Icon="chest">
+        <span class="text-stone-300 text-lg flex items-center gap-2"><PixelIcon Name="lock" Size="16" /> Private — only you can see this</span>
+    </SectionTitle>
+
+    <ErrorBox Message="@_error" />
+
+    @if (_loading)
+    {
+        <LoadingBlock />
+    }
+    else
+    {
+        <div class="mc-glass p-6 mb-8 max-w-xl mx-auto"><XpBar BooksRead="Count(Shelf.Finished)" /></div>
+
+        <div class="grid lg:grid-cols-[1fr_320px] gap-8">
+            <section>
+                <div class="flex flex-wrap gap-2 mb-4" role="tablist">
+                    @foreach (var s in TabOrder)
+                    {
+                        <button role="tab" aria-selected="@(_tab == s ? "true" : "false")"
+                                class="mc-btn mc-btn-sm @(_tab == s ? "mc-btn-gold" : "")" @onclick="() => _tab = s">
+                            <PixelIcon Name="@Shelf.Icon(s)" Size="16" /> @Shelf.Label(s) <span class="opacity-70">(@Count(s))</span>
+                        </button>
+                    }
+                </div>
+
+                @{ var rows = _history.Where(h => h.Status == _tab).ToList(); }
+                @if (rows.Count == 0)
+                {
+                    <div class="mc-glass p-8 text-center text-2xl text-stone-300">
+                        @EmptyText(_tab)
+                    </div>
+                }
+                else
+                {
+                    <ol class="space-y-2">
+                        @foreach (var h in rows)
+                        {
+                            <li @key="h.Id" class="mc-glass p-3 flex items-center gap-4">
+                                <a href="books/@h.BookId" class="w-12 aspect-[2/3] border-2 border-[#0e0d0d] shrink-0 overflow-hidden">
+                                    @if (h.Book != null) { <BookCover Book="h.Book" /> }
+                                </a>
+                                <div class="flex-1 min-w-0">
+                                    <a href="books/@h.BookId" class="font-pixel text-[10px] leading-5 text-stone-100 hover:text-mcyellow">@(h.Book?.Title ?? "Removed book")</a>
+                                    <p class="text-lg text-stone-300 truncate">@(h.Book?.Author) · @(h.Book?.Genre)</p>
+                                </div>
+                                <span class="text-stone-400 text-lg hidden sm:block">@h.ReadAt.LocalDateTime.ToString("MMM d, yyyy")</span>
+                                <select class="mc-input !w-auto !py-1 !text-sm" aria-label="Move to shelf" value="@h.Status"
+                                        @onchange="e => Move(h, e.Value?.ToString())">
+                                    @foreach (var s in TabOrder)
+                                    {
+                                        <option value="@s">@Shelf.Label(s)</option>
+                                    }
+                                </select>
+                                <button class="mc-btn mc-btn-sm mc-btn-red" title="Remove from your shelves" @onclick="() => Remove(h)">
+                                    <PixelIcon Name="trash" Size="16" />
+                                </button>
+                            </li>
+                        }
+                    </ol>
+                }
+            </section>
+
+            <aside class="space-y-6">
+                <div class="mc-glass p-4">
+                    <h2 class="font-pixel text-[10px] mb-3">Top genres you finished</h2>
+                    @if (_topGenres.Count == 0)
+                    {
+                        <p class="text-stone-400 text-lg">Finish a few books to see this.</p>
+                    }
+                    @foreach (var (genre, count) in _topGenres)
+                    {
+                        <div class="flex items-center gap-2 mb-2">
+                            <span class="w-4 h-4 border-2 border-[#0e0d0d]" style="background:@GenreStyle.Accent(genre)"></span>
+                            <span class="text-xl flex-1">@genre</span>
+                            <span class="text-stone-300 text-xl">×@count</span>
+                        </div>
+                    }
+                </div>
+
+                <div class="mc-glass p-4">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="font-pixel text-[10px]">Recent searches</h2>
+                        @if (_searches.Count > 0)
+                        {
+                            <button class="mc-btn mc-btn-sm mc-btn-red" @onclick="ClearSearches">Clear</button>
+                        }
+                    </div>
+                    @if (_searches.Count == 0)
+                    {
+                        <p class="text-stone-400 text-lg">No searches yet.</p>
+                    }
+                    <div class="flex flex-wrap gap-2">
+                        @foreach (var s in _searches)
+                        {
+                            <a class="mc-btn mc-btn-sm" href="books?q=@Uri.EscapeDataString(s.Query)">@s.Query</a>
+                        }
+                    </div>
+                    <p class="text-stone-500 text-base mt-3">Searches help pick your recommendations.</p>
+                </div>
+            </aside>
+        </div>
+    }
+</RequireLogin>
+
+@code {
+    private static readonly string[] TabOrder = [Shelf.Reading, Shelf.Want, Shelf.Finished];
+
+    private List<HistoryEntry> _history = [];
+    private List<SearchEntry> _searches = [];
+    private List<(string Genre, int Count)> _topGenres = [];
+    private string _tab = Shelf.Reading;
+    private bool _loading = true;
+    private string? _error;
+
+    private int Count(string status) => _history.Count(h => h.Status == status);
+
+    private static string EmptyText(string status) => status switch
+    {
+        Shelf.Reading => "Nothing on the go. Open a book and press Reading.",
+        Shelf.Want => "Your wishlist is empty. Open a book and press Want to read.",
+        _ => "No finished books yet. Open a book and press Finished to earn XP.",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsLoggedIn) return;
+        try
+        {
+            _history = await Books.GetHistoryAsync();
+            _searches = await Books.GetSearchHistoryAsync();
+            // Open the first shelf that has something on it.
+            _tab = TabOrder.FirstOrDefault(s => Count(s) > 0) ?? Shelf.Reading;
+            BuildGenres();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _loading = false; }
+    }
+
+    private void BuildGenres() =>
+        _topGenres = _history.Where(h => h.Book != null && h.Status == Shelf.Finished)
+            .GroupBy(h => h.Book!.Genre)
+            .Select(g => (g.Key, g.Count()))
+            .OrderByDescending(g => g.Item2).Take(6).ToList();
+
+    private async Task Move(HistoryEntry h, string? status)
+    {
+        if (status == null || status == h.Status) return;
+        _error = null;
+        try
+        {
+            await Books.SetShelfAsync(h.BookId, status);
+            h.Status = status;
+            BuildGenres();
+            Toasts.Info($"Moved to {Shelf.Label(status)}", Shelf.Icon(status));
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task Remove(HistoryEntry h)
+    {
+        try
+        {
+            await Books.UnmarkReadAsync(h.BookId);
+            _history.Remove(h);
+            BuildGenres();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task ClearSearches()
+    {
+        try
+        {
+            await Books.ClearSearchHistoryAsync();
+            _searches.Clear();
+            Toasts.Info("Search history cleared", "trash");
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+}

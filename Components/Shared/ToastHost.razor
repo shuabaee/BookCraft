@@ -1,0 +1,35 @@
+@implements IDisposable
+@inject ToastService Toasts
+
+<div class="fixed top-24 right-4 z-50 flex flex-col gap-2 w-80 max-w-[90vw]" aria-live="polite">
+    @foreach (var t in _items)
+    {
+        <div @key="t.Id" class="mc-toast flex items-center gap-3 p-3">
+            <div class="mc-slot p-1"><PixelIcon Name="@t.Icon" Size="28" /></div>
+            <div class="min-w-0">
+                <div class="text-mcyellow text-xl leading-5">@t.Title</div>
+                <div class="text-stone-100 text-lg leading-5">@t.Message</div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private readonly List<Toast> _items = [];
+
+    protected override void OnInitialized() => Toasts.OnShow += Show;
+
+    private void Show(Toast t)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            _items.Add(t);
+            StateHasChanged();
+            await Task.Delay(4000);
+            _items.Remove(t);
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose() => Toasts.OnShow -= Show;
+}

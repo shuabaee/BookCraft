@@ -1,0 +1,130 @@
+@page "/lists/{Id:long}"
+@inject BookService Books
+@inject AuthService Auth
+@inject ToastService Toasts
+
+<PageTitle>@(_list?.Name ?? "Chest") — BookCraft</PageTitle>
+
+<ErrorBox Message="@_error" />
+
+@if (_loading)
+{
+    <LoadingBlock Text="Opening chest..." />
+}
+else if (_list == null)
+{
+    <div class="mc-panel max-w-lg mx-auto p-8 text-center">
+        <PixelIcon Name="lock" Size="48" Class="mx-auto block mb-4" />
+        <h1 class="font-pixel text-sm mb-3">This chest is locked</h1>
+        <p class="text-2xl mb-6">It's private or doesn't exist.</p>
+        <a href="community" class="mc-btn">See public chests</a>
+    </div>
+}
+else
+{
+    <a href="@(IsOwner ? "lists" : "community")" class="text-stone-300 text-xl hover:text-mcyellow">← Back</a>
+
+    <div class="mc-glass p-6 mt-3 mb-8">
+        @if (_editing)
+        {
+            <div class="space-y-3 max-w-xl">
+                <input class="mc-input" maxlength="60" @bind="_list.Name" />
+                <textarea class="mc-input h-20" maxlength="300" @bind="_list.Description"></textarea>
+                <label class="mc-toggle text-xl"><input type="checkbox" @bind="_list.IsPublic" /> @(_list.IsPublic ? "Public" : "Private")</label>
+                <div class="flex gap-2">
+                    <button class="mc-btn mc-btn-green" @onclick="Save">Save</button>
+                    <button class="mc-btn" @onclick="() => _editing = false">Cancel</button>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="flex flex-wrap items-start gap-4">
+                <div class="mc-slot p-2"><PixelIcon Name="chest" Size="56" /></div>
+                <div class="flex-1 min-w-0">
+                    <h1 class="font-pixel text-base sm:text-xl text-stone-100 break-words">@_list.Name</h1>
+                    <p class="text-xl text-stone-300 mt-1">
+                        <PixelIcon Name="@(_list.IsPublic ? "unlock" : "lock")" Size="16" /> @(_list.IsPublic ? "Public" : "Private")
+                        · by <span class="text-mcyellow">@(_list.Owner?.Username ?? "player")</span>
+                        · @(_books.Count == 1 ? "1 book" : $"{_books.Count} books")
+                    </p>
+                    @if (!string.IsNullOrWhiteSpace(_list.Description))
+                    {
+                        <p class="text-xl mt-2">@_list.Description</p>
+                    }
+                </div>
+                @if (IsOwner)
+                {
+                    <button class="mc-btn mc-btn-sm" @onclick="() => _editing = true">Edit</button>
+                }
+            </div>
+        }
+    </div>
+
+    @if (_books.Count == 0)
+    {
+        <div class="mc-glass p-8 text-center text-2xl text-stone-300">
+            Empty chest. @if (IsOwner) { <a href="books" class="text-mcyellow underline">Find books to add</a> }
+        </div>
+    }
+    else
+    {
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
+            @foreach (var b in _books)
+            {
+                <div @key="b.Id" class="flex flex-col gap-2">
+                    <BookCard Book="b" />
+                    @if (IsOwner)
+                    {
+                        <button class="mc-btn mc-btn-sm mc-btn-red" @onclick="() => Remove(b)">Take out</button>
+                    }
+                </div>
+            }
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public long Id { get; set; }
+
+    private ReadingList? _list;
+    private List<Book> _books = [];
+    private bool _loading = true, _editing;
+    private string? _error;
+
+    private bool IsOwner => _list != null && _list.UserId == Auth.UserId;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loading = true;
+        try
+        {
+            _list = await Books.GetListAsync(Id);
+            if (_list != null) _books = await Books.GetListBooksAsync(Id);
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _loading = false; }
+    }
+
+    private async Task Save()
+    {
+        if (_list == null || string.IsNullOrWhiteSpace(_list.Name)) return;
+        try
+        {
+            await Books.UpdateListAsync(_list);
+            _editing = false;
+            Toasts.Info("Chest updated", "chest");
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task Remove(Book b)
+    {
+        try
+        {
+            await Books.RemoveFromListAsync(Id, b.Id);
+            _books.Remove(b);
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+}

@@ -1,0 +1,9 @@
+@* Small genre tag tucked into a cover's corner, so the cover art stays visible. *@
+<span class="absolute left-1.5 bottom-1.5 inline-flex items-center gap-1.5 max-w-[calc(100%-0.75rem)] px-1.5 py-0.5 bg-[#0e0d0d]/85 text-[11px] font-medium leading-4 text-stone-200">
+    <span class="w-2 h-2 shrink-0" style="background:@GenreStyle.Accent(Genre)"></span>
+    <span class="truncate">@Genre</span>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string Genre { get; set; } = "";
+}

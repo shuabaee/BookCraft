@@ -1,0 +1,30 @@
+@* Grey placeholder cards shaped like real ones, so the grid doesn't jump when books arrive.
+   Grid="true" renders its own grid; otherwise it renders just the cards (to append inside an existing grid). *@
+
+@if (Grid)
+{
+    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5" role="status" aria-label="Loading books">
+        @Cards
+    </div>
+}
+else
+{
+    @Cards
+}
+
+@code {
+    [Parameter] public int Count { get; set; } = 12;
+    [Parameter] public bool Grid { get; set; }
+
+    private RenderFragment Cards => __builder =>
+    {
+        for (var i = 0; i < Count; i++)
+        {
+            <div class="pointer-events-none" aria-hidden="true">
+                <div class="mc-skeleton aspect-[2/3] border-2 border-[#0e0d0d]"></div>
+                <div class="mc-skeleton h-3.5 mt-3 w-4/5"></div>
+                <div class="mc-skeleton h-3 mt-2 w-1/2"></div>
+            </div>
+        }
+    };
+}

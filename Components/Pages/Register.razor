@@ -1,0 +1,67 @@
+@page "/register"
+@inject AuthService Auth
+@inject NavigationManager Nav
+@inject ToastService Toasts
+
+<PageTitle>Join — BookCraft</PageTitle>
+
+<div class="max-w-md mx-auto mt-6">
+    @if (_checkEmail)
+    {
+        <div class="mc-panel p-7 text-center space-y-4">
+            <PixelIcon Name="check" Size="48" Class="mx-auto block" />
+            <h1 class="font-pixel text-sm">Check your email</h1>
+            <p class="text-2xl">We sent a confirmation link to <b>@_email</b>. Click it, then log in with your username.</p>
+            <a href="login" class="mc-btn">Go to log in</a>
+        </div>
+    }
+    else
+    {
+        <form class="mc-panel p-7 space-y-5" @onsubmit="Submit">
+            <div class="text-center">
+                <PixelIcon Name="plus" Size="48" Class="mx-auto block mb-3" />
+                <h1 class="font-pixel text-sm">Create account</h1>
+            </div>
+            <ErrorBox Message="@_error" />
+            <div>
+                <label class="mc-label" for="un">Username</label>
+                <input id="un" class="mc-input" autocomplete="username" minlength="3" maxlength="20" required @bind="_username" />
+            </div>
+            <div>
+                <label class="mc-label" for="email">Email</label>
+                <input id="email" type="email" class="mc-input" autocomplete="email" maxlength="254" required @bind="_email" />
+            </div>
+            <div>
+                <label class="mc-label" for="pw">Password (6+ characters)</label>
+                <input id="pw" type="password" class="mc-input" autocomplete="new-password" minlength="6" required @bind="_password" />
+            </div>
+            <button class="mc-btn mc-btn-green w-full" type="submit" disabled="@_busy">@(_busy ? "Crafting..." : "Create account")</button>
+            <p class="text-xl text-center">Already playing? <a href="login" class="text-lapis underline">Log in</a></p>
+        </form>
+    }
+</div>
+
+@code {
+    private string _username = "", _email = "", _password = "";
+    private string? _error;
+    private bool _busy, _checkEmail;
+
+    private async Task Submit()
+    {
+        _error = null;
+        if (_username.Trim().Length < 3) { _error = "Username needs at least 3 characters."; return; }
+        if (_username.Contains('@')) { _error = "Usernames can't contain @."; return; }
+        if (!_email.Contains('@')) { _error = "Please enter a valid email."; return; }
+        if (_password.Length < 6) { _error = "Password needs at least 6 characters."; return; }
+
+        _busy = true;
+        var (error, needsConfirm) = await Auth.SignUpAsync(_username, _email, _password);
+        _busy = false;
+
+        if (error != null) { _error = error; return; }
+        if (needsConfirm) { _checkEmail = true; return; }
+
+        Toasts.Achievement("Taking Inventory: join BookCraft", "star");
+        Nav.NavigateTo("profile");
+    }
+}

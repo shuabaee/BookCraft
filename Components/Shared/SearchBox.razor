@@ -1,0 +1,150 @@
+@implements IDisposable
+@inject BookService Books
+@inject OpenLibraryService OpenLibrary
+@inject NavigationManager Nav
+
+@* Search input with a live suggestion dropdown: catalog matches first, then Open Library.
+   Sits inside the parent's <form>, so pressing Enter still runs the full search. *@
+
+<div class="relative @WrapperClass" @onfocusout="OnFocusOut">
+    <input class="mc-input @InputClass" placeholder="@Placeholder" aria-label="@Placeholder" autocomplete="off"
+           role="combobox" aria-expanded="@(_open ? "true" : "false")" aria-controls="@_listId"
+           value="@_text" @oninput="OnInput" @onkeydown="OnKeyDown" @onfocus="OnFocus" />
+
+    @if (_open)
+    {
+        <div id="@_listId" role="listbox"
+             class="absolute @DropdownClass top-full mt-1 z-50 bg-[#1f1d1c] border-2 border-[#0e0d0d] shadow-[0_16px_32px_-12px_rgba(0,0,0,.8)] max-h-[70vh] overflow-y-auto">
+            @if (_items.Count == 0 && _loading)
+            {
+                <div class="px-3 py-3 text-base text-stone-400">Searching...</div>
+            }
+            else if (_items.Count == 0)
+            {
+                <div class="px-3 py-3 text-base text-stone-400">No matches yet. Press Enter to search.</div>
+            }
+            @foreach (var item in _items)
+            {
+                <a href="@item.Href" role="option" @onmousedown:preventDefault @onclick="Close"
+                   class="flex items-center gap-3 px-3 py-2 hover:bg-[#302d2b] focus:bg-[#302d2b] focus:outline-none">
+                    <span class="w-8 shrink-0 aspect-[2/3] overflow-hidden border border-[#0e0d0d] bg-[#0e0d0d]">
+                        <BookCover Book="item.Book" />
+                    </span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block text-lg text-stone-100 font-semibold truncate">@item.Book.Title</span>
+                        <span class="block text-sm text-stone-400 truncate">@item.Book.Author@(item.Book.PublishedYear is { } y ? $" · {y}" : "")</span>
+                    </span>
+                    @if (item.InCatalog)
+                    {
+                        <span class="shrink-0 text-sm text-[#86d562]">In BookCraft</span>
+                    }
+                </a>
+            }
+            @if (_items.Count > 0 && _loading)
+            {
+                <div class="px-3 py-2 text-sm text-stone-500">Finding more...</div>
+            }
+            @if (!string.IsNullOrWhiteSpace(_text))
+            {
+                <a href="@SearchHref" @onmousedown:preventDefault @onclick="Close"
+                   class="block px-3 py-2 border-t border-[#3a3634] text-base text-mcyellow hover:bg-[#302d2b]">
+                    See all results for "@_text.Trim()" →
+                </a>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+    [Parameter] public string Placeholder { get; set; } = "Search title or author...";
+    [Parameter] public string? InputClass { get; set; }
+    [Parameter] public string? WrapperClass { get; set; }
+    [Parameter] public string Mode { get; set; } = "all";
+    [Parameter] public string DropdownClass { get; set; } = "left-0 right-0";
+
+    private record Suggestion(Book Book, string Href, bool InCatalog);
+
+    private readonly string _listId = "sugg-" + Guid.NewGuid().ToString("N")[..8];
+    private string? _text;
+    private bool _open, _loading;
+    private List<Suggestion> _items = [];
+    private CancellationTokenSource? _cts;
+
+    private string SearchHref => Nav.GetUriWithQueryParameters("books", new Dictionary<string, object?>
+    {
+        ["q"] = _text?.Trim(),
+        ["mode"] = Mode == "all" ? null : Mode,
+    });
+
+    protected override void OnParametersSet()
+    {
+        if (Value != _text && !_open) _text = Value;
+    }
+
+    private async Task OnInput(ChangeEventArgs e)
+    {
+        _text = e.Value?.ToString();
+        await ValueChanged.InvokeAsync(_text);
+        await SuggestAsync();
+    }
+
+    private void OnFocus()
+    {
+        if (!string.IsNullOrWhiteSpace(_text) && _text.Trim().Length >= 2 && _items.Count > 0) _open = true;
+    }
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key is "Escape" or "Enter") Close();
+    }
+
+    // Clicking a suggestion uses mousedown:preventDefault, so focus only leaves when the user moves on.
+    private void OnFocusOut() => Close();
+
+    private void Close()
+    {
+        _open = false;
+        _cts?.Cancel();
+        _loading = false;
+    }
+
+    private async Task SuggestAsync()
+    {
+        _cts?.Cancel();
+        var q = _text?.Trim() ?? "";
+        if (q.Length < 2)
+        {
+            _open = false;
+            _items = [];
+            return;
+        }
+
+        var cts = _cts = new CancellationTokenSource();
+        _open = true;
+        _loading = true;
+        try
+        {
+            await Task.Delay(300, cts.Token); // wait until typing pauses
+
+            var catalog = await Books.SearchAsync(q, Mode);
+            if (cts.IsCancellationRequested) return;
+            _items = catalog.Take(4).Select(b => new Suggestion(b, $"books/{b.Id}", true)).ToList();
+            StateHasChanged();
+
+            var online = await OpenLibrary.SearchAsync(q, Mode, 8);
+            if (cts.IsCancellationRequested) return;
+            _items = _items.Concat(OpenLibraryService.ExcludeCatalog(online, catalog).Take(6)
+                .Select(o => new Suggestion(o.ToBook(), o.AppUrl, false))).ToList();
+        }
+        catch (TaskCanceledException) { return; }
+        catch { /* suggestions are a nice-to-have; keep whatever we already have */ }
+        finally
+        {
+            if (!cts.IsCancellationRequested) { _loading = false; StateHasChanged(); }
+        }
+    }
+
+    public void Dispose() => _cts?.Cancel();
+}

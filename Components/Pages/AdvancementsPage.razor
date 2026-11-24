@@ -1,0 +1,86 @@
+@page "/advancements"
+@inject BookService Books
+@inject AuthService Auth
+
+<PageTitle>Advancements — BookCraft</PageTitle>
+
+<RequireLogin What="your advancements">
+    <SectionTitle Text="Advancements" Icon="diamond">
+        @if (_stats != null)
+        {
+            <span class="text-stone-300 text-lg">@_earned of @Advancements.All.Count earned · Level @Xp.Level(_stats.Finished)</span>
+        }
+    </SectionTitle>
+
+    <ErrorBox Message="@_error" />
+
+    @if (_stats == null)
+    {
+        @if (_error == null) { <LoadingBlock Text="Counting your loot..." /> }
+    }
+    else
+    {
+        <div class="mc-glass p-5 mb-8">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-xl text-stone-200">Progress</span>
+                <span class="text-xl text-stone-300">@(_earned * 100 / Advancements.All.Count)%</span>
+            </div>
+            <div class="mc-xp"><span style="width:@(_earned * 100 / Advancements.All.Count)%"></span></div>
+        </div>
+
+        @foreach (var tab in Advancements.Tabs)
+        {
+            var items = Advancements.All.Where(a => a.Tab == tab).OrderByDescending(a => a.Earned(_stats)).ToList();
+            <section class="mb-10">
+                <h2 class="font-pixel text-xs text-stone-100 mb-4">@tab <span class="text-stone-400 font-sans text-lg font-normal ml-2">@items.Count(a => a.Earned(_stats))/@items.Count</span></h2>
+                <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    @foreach (var a in items)
+                    {
+                        var earned = a.Earned(_stats);
+                        <div class="mc-panel p-4 flex gap-4 items-start @(earned ? "" : "opacity-80")">
+                            <div class="mc-adv-frame @(earned ? "is-earned" : "")" aria-hidden="true">
+                                <PixelIcon Name="@a.Icon" Size="34" Class="@(earned ? "" : "grayscale opacity-40")" />
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <h3 class="font-pixel text-[10px] @(earned ? "text-mcyellow" : "text-stone-200")">@a.Title</h3>
+                                <p class="text-lg text-stone-300 leading-snug mt-1">@a.Description</p>
+                                @if (earned)
+                                {
+                                    <p class="text-base text-[#86d562] mt-2 flex items-center gap-1"><PixelIcon Name="check" Size="14" /> Earned</p>
+                                }
+                                else if (a.Goal > 1)
+                                {
+                                    <div class="mt-2 flex items-center gap-2">
+                                        <div class="mc-xp flex-1 !h-[10px]"><span style="width:@(a.Progress(_stats) * 100 / a.Goal)%"></span></div>
+                                        <span class="text-sm text-stone-400 tabular-nums">@a.Progress(_stats)/@a.Goal</span>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <p class="text-base text-stone-500 mt-2 flex items-center gap-1"><PixelIcon Name="lock" Size="14" /> Locked</p>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            </section>
+        }
+    }
+</RequireLogin>
+
+@code {
+    private PlayerStats? _stats;
+    private int _earned;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsLoggedIn) return;
+        try
+        {
+            _stats = await Advancements.LoadAsync(Books);
+            _earned = Advancements.All.Count(a => a.Earned(_stats));
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+}

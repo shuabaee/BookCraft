@@ -1,0 +1,15 @@
+<Router AppAssembly="typeof(Program).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)" />
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <LayoutView Layout="typeof(MainLayout)">
+            <div class="mc-glass p-10 text-center max-w-xl mx-auto mt-10">
+                <h1 class="font-pixel text-xl text-mcyellow mc-shadow-dark mb-4">You fell into the void</h1>
+                <p class="mb-6 text-2xl">This page doesn't exist.</p>
+                <a href="/" class="mc-btn">Respawn</a>
+            </div>
+        </LayoutView>
+    </NotFound>
+</Router>
