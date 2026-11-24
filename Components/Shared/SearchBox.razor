@@ -25,7 +25,7 @@
             }
             @foreach (var item in _items)
             {
-                <a href="@item.Href" role="option" @onmousedown:preventDefault @onclick="Close"
+                <a href="@item.Href" role="option" @onmousedown="e => Pick(e, item.Href)" @onmousedown:preventDefault @onclick="Close"
                    class="flex items-center gap-3 px-3 py-2 hover:bg-[#302d2b] focus:bg-[#302d2b] focus:outline-none">
                     <span class="w-8 shrink-0 aspect-[2/3] overflow-hidden border border-[#0e0d0d] bg-[#0e0d0d]">
                         <BookCover Book="item.Book" />
@@ -46,7 +46,7 @@
             }
             @if (!string.IsNullOrWhiteSpace(_text))
             {
-                <a href="@SearchHref" @onmousedown:preventDefault @onclick="Close"
+                <a href="@SearchHref" @onmousedown="e => Pick(e, SearchHref)" @onmousedown:preventDefault @onclick="Close"
                    class="block px-3 py-2 border-t border-[#3a3634] text-base text-mcyellow hover:bg-[#302d2b]">
                     See all results for "@_text.Trim()" →
                 </a>
@@ -102,6 +102,18 @@
 
     // Clicking a suggestion uses mousedown:preventDefault, so focus only leaves when the user moves on.
     private void OnFocusOut() => Close();
+
+    /// <summary>
+    /// Open the suggestion as soon as the mouse button goes down, instead of waiting for a full
+    /// click (which can get lost when the dropdown closes first). Ctrl/Cmd/Shift-click and other
+    /// buttons are left to the browser, so "open in new tab" still works through the link.
+    /// </summary>
+    private void Pick(MouseEventArgs e, string href)
+    {
+        if (e.Button != 0 || e.CtrlKey || e.MetaKey || e.ShiftKey) return;
+        Close();
+        Nav.NavigateTo(href);
+    }
 
     private void Close()
     {
