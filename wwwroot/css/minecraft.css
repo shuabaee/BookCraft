@@ -1,0 +1,295 @@
+/* ================= BookCraft — blocky UI kit =================
+   Direction (after minecraft.net): flat warm-charcoal surfaces, a pixel display face for
+   headings only, a clean sans for reading, block textures kept as accents (nav strip, hero,
+   genre blocks, covers). Bevels stay — they are the Minecraft "block" — but outer drop
+   shadows, constant motion and text shadows on flat backgrounds are gone. */
+:root {
+  --bg: #171615;            /* page */
+  --bg-deep: #0e0d0d;       /* nav, footer, inputs */
+  --surface: #262423;       /* cards, panels */
+  --surface-2: #302d2b;     /* raised / hover */
+  --line: #3a3634;          /* hairlines */
+  --text: #ece6e1;
+  --text-dim: #b9b1aa;
+  --text-faint: #948c85;
+  --green: #3a9b3d;         /* primary action (minecraft.net green) */
+  --green-hi: #47b04a;
+  --green-light: #86d562;   /* focus, active, selection */
+  --gold: #f2c94c;
+  --red: #b5413c;
+  --mc-yellow: var(--gold);
+  --mc-green: var(--green-light);
+  --font-body: 'Noto Sans', system-ui, sans-serif;
+  --font-pixel: 'Pixelify Sans', 'Noto Sans', sans-serif;
+}
+
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--text);
+  background-color: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  caret-color: var(--green-light);
+}
+::selection { background: var(--green-light); color: var(--bg-deep); }
+
+/* Themed scrollbar */
+html { scrollbar-color: #4a4542 var(--bg-deep); }
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: var(--bg-deep); }
+::-webkit-scrollbar-thumb { background: #4a4542; border: 3px solid var(--bg-deep); }
+::-webkit-scrollbar-thumb:hover { background: #5c5652; }
+
+/* Keyboard focus, everywhere */
+:focus-visible { outline: 2px solid var(--green-light); outline-offset: 2px; }
+
+a { text-underline-offset: 3px; }
+
+/* ---------- Pixel display face ----------
+   Markup was sized for Press Start 2P (very wide), so map its tiny sizes to readable ones. */
+.font-pixel { font-family: var(--font-pixel); font-weight: 600; letter-spacing: .01em; line-height: 1.2; }
+.font-pixel.text-\[9px\]  { font-size: 14px; line-height: 1.25; }
+.font-pixel.text-\[10px\] { font-size: 15px; line-height: 1.25; }
+.font-pixel.text-xs       { font-size: 17px; }
+.font-pixel.text-sm       { font-size: 20px; }
+.font-pixel.text-base     { font-size: 24px; }
+.font-pixel.text-lg       { font-size: 30px; }
+.font-pixel.text-2xl      { font-size: 38px; }
+@media (min-width: 640px) {
+  .font-pixel.sm\:text-base { font-size: 26px; }
+  .font-pixel.sm\:text-2xl  { font-size: 42px; }
+}
+
+/* Text shadows only where text sits on a texture (hero, covers); flat surfaces don't need them. */
+.mc-shadow { text-shadow: none; }
+.mc-shadow-dark { text-shadow: 0 2px 0 rgba(0,0,0,.55); }
+
+/* ---------- Title + splash ---------- */
+.mc-logo {
+  font-family: 'Silkscreen', var(--font-pixel);
+  font-weight: 700;
+  letter-spacing: .02em;
+  color: #f4efe9;
+  text-shadow: 0 .08em 0 #5f5955, 0 .16em 0 #0e0d0d;
+}
+.mc-splash {
+  display: inline-block;
+  color: var(--gold);
+  font-family: var(--font-pixel);
+  font-weight: 600;
+  text-shadow: 0 2px 0 #4a3b0e;
+  transform: rotate(-12deg);
+  animation: mc-splash 2.4s ease-in-out infinite alternate;
+  white-space: nowrap;
+}
+@keyframes mc-splash { from { transform: rotate(-12deg) scale(1); } to { transform: rotate(-12deg) scale(1.04); } }
+
+/* ---------- Surfaces ---------- */
+/* Panel: a dark block with a soft bevel (light top-left, dark bottom-right). */
+.mc-panel {
+  background: var(--surface);
+  color: var(--text);
+  border: 2px solid var(--bg-deep);
+  box-shadow: inset 2px 2px 0 rgba(255,255,255,.06), inset -2px -2px 0 rgba(0,0,0,.35);
+}
+/* Glass (used for most cards/sections): flat surface with a hairline. */
+.mc-glass {
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+/* Inventory slot: recessed. */
+.mc-slot {
+  background: #1c1a19;
+  border: 2px solid;
+  border-color: #0b0a0a #3f3b38 #3f3b38 #0b0a0a;
+}
+
+/* ---------- Buttons ---------- */
+html .mc-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  padding: .55rem 1.1rem;
+  font-family: var(--font-body); font-weight: 600; font-size: .95rem; line-height: 1.2; letter-spacing: .01em;
+  color: var(--text);
+  background: #3d3936;
+  border: 2px solid var(--bg-deep);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.12), inset 0 -4px 0 rgba(0,0,0,.35);
+  cursor: pointer; user-select: none;
+  transition: background-color .15s ease-out, transform .08s ease-out, box-shadow .08s ease-out;
+}
+html .mc-btn:hover:not(:disabled) { background: #4a4542; color: #fff; }
+html .mc-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 2px 0 rgba(0,0,0,.3); }
+html .mc-btn:disabled { background: #2a2827; color: #7d7570; cursor: not-allowed; box-shadow: none; }
+html .mc-btn-green  { background: var(--green); color: #fff; }
+html .mc-btn-green:hover:not(:disabled)  { background: var(--green-hi); }
+html .mc-btn-red    { background: var(--red); color: #fff; }
+html .mc-btn-red:hover:not(:disabled)    { background: #c94e48; }
+html .mc-btn-gold   { background: var(--gold); color: #2a2104; }
+html .mc-btn-gold:hover:not(:disabled)   { background: #f7d76b; color: #2a2104; }
+html .mc-btn-sm { font-size: .85rem; padding: .35rem .75rem; box-shadow: inset 0 2px 0 rgba(255,255,255,.12), inset 0 -3px 0 rgba(0,0,0,.35); }
+
+/* ---------- Inputs ---------- */
+.mc-input {
+  width: 100%;
+  background: var(--bg-deep); color: var(--text);
+  border: 2px solid #3f3b38;
+  padding: .55rem .8rem;
+  font-family: var(--font-body); font-size: .95rem;
+  outline: none;
+  transition: border-color .15s ease-out;
+}
+.mc-input:hover { border-color: #57514d; }
+.mc-input:focus { border-color: var(--green-light); }
+.mc-input::placeholder { color: var(--text-faint); }
+select.mc-input { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--text-dim) 50%), linear-gradient(135deg, var(--text-dim) 50%, transparent 50%); background-position: calc(100% - 18px) 55%, calc(100% - 12px) 55%; background-size: 6px 6px; background-repeat: no-repeat; padding-right: 2rem; }
+.mc-label { font-family: var(--font-body); font-weight: 600; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--text-dim); display: block; margin-bottom: .4rem; }
+
+/* ---------- Checkbox toggle (lever!) ---------- */
+.mc-toggle { display: inline-flex; align-items: center; gap: .6rem; cursor: pointer; }
+.mc-toggle input { appearance: none; width: 44px; height: 22px; background: #2c2a28; border: 2px solid var(--bg-deep); position: relative; cursor: pointer; }
+.mc-toggle input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; background: #7d7570; box-shadow: inset -2px -2px 0 rgba(0,0,0,.35); transition: left .15s ease-out, background .15s ease-out; }
+.mc-toggle input:checked::after { left: 24px; background: var(--green-light); }
+
+/* ---------- Emerald rating gems ---------- */
+html .mc-gem {
+  --fill: 0%;
+  display: inline-block; width: 18px; height: 18px;
+  clip-path: polygon(50% 0, 100% 35%, 82% 100%, 18% 100%, 0 35%);
+  background: linear-gradient(90deg, #3fcf6a var(--fill), #3a3634 var(--fill));
+  position: relative;
+}
+html .mc-gem::after { content: ""; position: absolute; left: 28%; top: 22%; width: 22%; height: 22%; background: rgba(255,255,255,.45); }
+html .mc-gem-sm { width: 13px; height: 13px; }
+html .mc-gem-lg { width: 30px; height: 30px; cursor: pointer; }
+
+/* ---------- Cards ---------- */
+.mc-card { transition: transform .2s cubic-bezier(.22,1,.36,1); }
+.mc-card:hover { transform: translateY(-4px); }
+.mc-card-cover { transition: box-shadow .2s ease-out; }
+.mc-card:hover .mc-card-cover { box-shadow: 0 0 0 3px var(--green-light), 0 10px 24px -8px rgba(0,0,0,.7); }
+
+/* ---------- Tooltip (purple item tooltip) ---------- */
+.mc-tooltip {
+  background: rgba(16,0,16,.94); color: #fff;
+  border: 2px solid #28005e; outline: 2px solid #100010;
+  padding: .25rem .5rem; font-size: .8rem; line-height: 1.25;
+}
+
+/* ---------- Chat log (reviews) ---------- */
+.mc-chat { background: var(--surface); border-left: 1px solid var(--line); padding: .7rem .9rem; }
+.mc-chat + .mc-chat { margin-top: 4px; }
+
+/* ---------- XP bar ---------- */
+.mc-xp { height: 14px; background: #1a1918; border: 2px solid var(--bg-deep); position: relative; }
+.mc-xp > span { display: block; height: 100%; background: linear-gradient(#b5ff6b, #6bc11f); box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); transition: width .6s cubic-bezier(.22,1,.36,1); }
+.mc-xp::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--bg-deep) calc(10% - 2px) 10%); }
+.mc-xp-level { color: #8fe05a; font-family: var(--font-pixel); font-weight: 700; text-shadow: 0 2px 0 #000; }
+
+/* ---------- Genre block tiles ---------- */
+html .mc-block { border: 2px solid var(--bg-deep); box-shadow: inset 3px 3px 0 rgba(255,255,255,.16), inset -3px -3px 0 rgba(0,0,0,.32); transition: transform .2s cubic-bezier(.22,1,.36,1); }
+html .mc-block:hover { transform: translateY(-3px); }
+html .mc-block.is-active { outline: 3px solid var(--green-light); outline-offset: 2px; }
+
+/* ---------- Toasts ---------- */
+.mc-toast {
+  background: #1f1d1c; border: 2px solid var(--bg-deep);
+  box-shadow: inset 0 0 0 1px #4a4542, 0 12px 28px -10px rgba(0,0,0,.7);
+  animation: mc-toast-in .4s cubic-bezier(.22,1,.36,1);
+}
+@keyframes mc-toast-in { from { transform: translateX(110%); } to { transform: translateX(0); } }
+
+/* ---------- Loading block ---------- */
+.mc-loader { width: 44px; height: 44px; animation: mc-spin 1.2s steps(8) infinite; }
+@keyframes mc-spin { to { transform: rotate(360deg); } }
+
+/* ---------- Nav ---------- */
+.mc-nav-link {
+  padding: .45rem .8rem; color: var(--text-dim);
+  font-weight: 500; font-size: .95rem;
+  border-bottom: 3px solid transparent;
+  transition: color .15s ease-out, border-color .15s ease-out, background-color .15s ease-out;
+}
+.mc-nav-link:hover { color: #fff; background: rgba(255,255,255,.07); }
+.mc-nav-link.active { color: #fff; border-bottom-color: var(--green-light); }
+
+/* Page ground: the dirt texture under a dark tint, so the page reads as the soil beneath the
+   grass strip. It gets a little darker further down. Cards stay solid so text never sits on raw texture. */
+.mc-world { position: relative; isolation: isolate; background-color: var(--bg); }
+.mc-world::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(20,16,13,.80) 0, rgba(20,16,13,.86) 600px, rgba(17,15,14,.90) 100%);
+}
+/* Cards and panels sit a touch more opaque over the ground so they read as placed blocks. */
+.mc-world .mc-glass, .mc-world .mc-panel { box-shadow: 0 10px 28px -14px rgba(0,0,0,.75); }
+.mc-world .mc-panel { box-shadow: inset 2px 2px 0 rgba(255,255,255,.06), inset -2px -2px 0 rgba(0,0,0,.35), 0 10px 28px -14px rgba(0,0,0,.75); }
+
+/* The top of the ground under the nav: grass blades fading into the same tinted dirt as the page.
+   Same 64px tile as the page dirt, so the pixels are the same size, and the same tint, so it
+   reads as one block rather than a bright green line pasted on. */
+.mc-grass-strip {
+  position: relative; height: 20px;
+  background-size: 64px 64px; background-position: 0 0; image-rendering: pixelated;
+}
+.mc-grass-strip::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(20,16,13,.38) 0, rgba(20,16,13,.62) 45%, rgba(20,16,13,.80) 100%);
+}
+/* A sunlit top edge on the grass, like the lighter top face of a grass block. */
+.mc-grass-strip::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; z-index: 1;
+  background: rgba(134, 213, 98, .28);
+}
+
+/* Footer: bedrock, the bottom layer of the world, under the same kind of tint as the page. */
+.mc-bedrock { position: relative; isolation: isolate; background-size: 64px 64px; }
+.mc-bedrock::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(12,11,11,.88) 0, rgba(12,11,11,.74) 40px, rgba(12,11,11,.70) 100%);
+  box-shadow: inset 0 10px 14px -8px rgba(0,0,0,.7);
+}
+
+/* Blazor reconnect / error UI */
+#blazor-error-ui { display: none; position: fixed; bottom: 0; left: 0; right: 0; z-index: 1000; background: var(--red); color: #fff; padding: .6rem 1rem; }
+#blazor-error-ui .reload { color: var(--gold); text-decoration: underline; margin-left: .5rem; }
+#blazor-error-ui .dismiss { float: right; cursor: pointer; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .mc-splash, .mc-loader, .mc-toast { animation: none; }
+  .mc-card:hover, .mc-block:hover { transform: none; }
+}
+
+/* ---------- Advancement frames (like the in-game advancement tiles) ---------- */
+.mc-adv-frame {
+  width: 56px; height: 56px; flex-shrink: 0;
+  display: grid; place-items: center;
+  background: #1c1a19;
+  border: 2px solid; border-color: #0b0a0a #3f3b38 #3f3b38 #0b0a0a;
+}
+.mc-adv-frame.is-earned {
+  background: #3a3212;
+  border-color: #f2c94c #8a6d15 #8a6d15 #f2c94c;
+}
+
+/* ---------- Player menu ---------- */
+.mc-menu-item {
+  display: flex; align-items: center; gap: .6rem;
+  padding: .5rem .75rem; color: var(--text);
+  font-size: .95rem; text-align: left;
+  transition: background-color .12s ease-out;
+}
+.mc-menu-item:hover, .mc-menu-item:focus-visible { background: var(--surface-2); color: #fff; outline: none; }
+
+/* ---------- Loading placeholders (skeleton cards) ---------- */
+.mc-skeleton { background: #262423; animation: mc-skeleton 1.4s ease-in-out infinite; }
+@keyframes mc-skeleton { 0%, 100% { opacity: .55; } 50% { opacity: .9; } }
+@media (prefers-reduced-motion: reduce) { .mc-skeleton { animation: none; opacity: .7; } }
+
+/* Card titles always take two lines of space, so author, year and buttons line up across a row. */
+.mc-card-title {
+  font-size: .9375rem; font-weight: 600; line-height: 1.35; color: var(--text);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  min-height: 2.7em;
+  transition: color .15s ease-out;
+}
