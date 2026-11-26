@@ -3,6 +3,7 @@
 @inject AuthService Auth
 @inject ToastService Toasts
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <PageTitle>@(_book?.Title ?? "Book") — BookCraft</PageTitle>
 
@@ -66,7 +67,8 @@ else
                                     @onclick="() => _showLists = !_showLists">
                                 <PixelIcon Name="chest" Size="16" /> Add to chest
                             </button>
-                            <a class="mc-btn mc-btn-sm" href="#rate"><PixelIcon Name="emerald" Size="16" /> @(_myReview == null ? "Rate it" : "Your review")</a>
+                            @* A plain "#rate" link resolves against <base href="/"> and goes to the home page, so scroll with JS instead. *@
+                            <button type="button" class="mc-btn mc-btn-sm" @onclick="GoToReview"><PixelIcon Name="emerald" Size="16" /> @(_myReview == null ? "Rate it" : "Your review")</button>
                             @if (_book.CreatedBy == Auth.UserId)
                             {
                                 <a class="mc-btn mc-btn-sm" href="books/@Id/edit" title="You added this book, so you can fix its details">
@@ -122,7 +124,7 @@ else
                 <div id="rate" class="mc-panel p-5 scroll-mt-24">
                     <h2 class="font-pixel text-xs mb-4">@(_myReview == null ? "Rate this book" : "Your review")</h2>
                     <RatingInput @bind-Value="_myRating" />
-                    <textarea class="mc-input mt-4 h-28" maxlength="2000" placeholder="Write a comment (optional)..." @bind="_myComment"></textarea>
+                    <textarea id="review-comment" class="mc-input mt-4 h-28" maxlength="2000" placeholder="Write a comment (optional)..." @bind="_myComment"></textarea>
                     <div class="flex gap-3 mt-3">
                         <button class="mc-btn mc-btn-green" disabled="@(_myRating == 0 || _busy)" @onclick="SaveReview">
                             @(_myReview == null ? "Post review" : "Update review")
@@ -213,6 +215,9 @@ else
         catch (Exception ex) { _error = ex.Message; }
         finally { _loading = false; }
     }
+
+    private async Task GoToReview() =>
+        await JS.InvokeVoidAsync("bookcraft.scrollToId", "rate", "review-comment");
 
     private async Task LoadReviewsAsync()
     {

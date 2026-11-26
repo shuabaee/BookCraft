@@ -293,3 +293,8 @@ html .mc-block.is-active { outline: 3px solid var(--green-light); outline-offset
   min-height: 2.7em;
   transition: color .15s ease-out;
 }
+
+/* Brief green outline when a section is scrolled to (e.g. "Rate it"). */
+.mc-flash { animation: mc-flash 1.2s ease-out; }
+@keyframes mc-flash { 0%, 30% { box-shadow: 0 0 0 3px var(--green-light); } 100% { box-shadow: 0 0 0 3px transparent; } }
+@media (prefers-reduced-motion: reduce) { .mc-flash { animation: none; } }

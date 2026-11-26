@@ -59,6 +59,21 @@
         <a class="dismiss">✕</a>
     </div>
     <script src="_framework/blazor.web.js"></script>
+    <script>
+        // Small helpers the Blazor pages call.
+        window.bookcraft = {
+            // Scroll an element into view (under the sticky nav), highlight it briefly, and focus a field in it.
+            scrollToId(id, focusId) {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+                el.classList.remove('mc-flash'); void el.offsetWidth; el.classList.add('mc-flash');
+                const field = focusId && document.getElementById(focusId);
+                if (field) setTimeout(() => field.focus({ preventScroll: true }), smooth ? 400 : 0);
+            }
+        };
+    </script>
 </body>
 </html>
 

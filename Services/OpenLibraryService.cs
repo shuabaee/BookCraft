@@ -29,6 +29,15 @@ public class OpenLibraryBook
     /// <summary>Our in-app page for this book. Carries the genre it was shown with so it stays the same.</summary>
     public string AppUrl => $"books/ol/{WorkId}?genre={Uri.EscapeDataString(Genre)}";
 
+    /// <summary>A separate copy, so a page can change its own (e.g. Genre) without touching cached data.</summary>
+    public OpenLibraryBook Clone()
+    {
+        var copy = (OpenLibraryBook)MemberwiseClone();
+        copy.Isbns = [.. Isbns];
+        copy.Subjects = [.. Subjects];
+        return copy;
+    }
+
     /// <summary>Shape it like a catalog Book so existing components (covers) can show it.</summary>
     public Book ToBook(string? description = null) => new()
     {
@@ -79,6 +88,12 @@ public class OpenLibraryService(HttpClient http, IMemoryCache cache)
     public async Task<OpenLibraryBook?> GetWorkAsync(string workId)
     {
         if (!Regex.IsMatch(workId, "^OL[0-9]+W$")) return null;
+
+        // Any card you clicked was in a list we already loaded, so its details are usually here:
+        // the page opens instantly and doesn't depend on Open Library being fast.
+        if (cache.TryGetValue<OpenLibraryBook>("olbook:" + workId, out var known) && known != null)
+            return known.Clone();
+
         var q = Uri.EscapeDataString($"key:\"/works/{workId}\"");
         return (await FetchAsync($"search.json?q={q}&fields={Fields}&limit=1", "docs")).FirstOrDefault();
     }
@@ -131,7 +146,7 @@ public class OpenLibraryService(HttpClient http, IMemoryCache cache)
             var cover = d.TryGetProperty("cover_i", out var c) && c.TryGetInt64(out var coverId)
                 ? $"https://covers.openlibrary.org/b/id/{coverId}-L.jpg" : null;
 
-            results.Add(new OpenLibraryBook
+            var book = new OpenLibraryBook
             {
                 WorkKey = key,
                 Title = title,
@@ -142,7 +157,10 @@ public class OpenLibraryService(HttpClient http, IMemoryCache cache)
                 CoverUrl = cover,
                 Genre = forcedGenre ?? GuessGenre(StrArray(d, "subject")),
                 Subjects = CleanSubjects(StrArray(d, "subject")),
-            });
+            };
+            results.Add(book);
+            cache.Set("olbook:" + book.WorkId, book.Clone(),
+                new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(6), Size = 2_000 });
         }
         return results;
     }
@@ -202,19 +220,33 @@ public class OpenLibraryService(HttpClient http, IMemoryCache cache)
     {
         if (cache.TryGetValue<string>("ol:" + url, out var cached) && cached != null)
             return JsonDocument.Parse(cached);
-        try
-        {
-            using var res = await http.GetAsync(url);
-            if (!res.IsSuccessStatusCode) throw new SupabaseException($"Open Library returned {(int)res.StatusCode}.");
-            var text = await res.Content.ReadAsStringAsync();
 
-            // Book details rarely change; lists (trending, searches) refresh more often.
-            var ttl = url.StartsWith("works/") ? TimeSpan.FromHours(6) : TimeSpan.FromMinutes(20);
-            cache.Set("ol:" + url, text, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = ttl, Size = text.Length });
-            return JsonDocument.Parse(text);
+        const string busy = "Open Library is slow or busy right now. Please try again in a moment.";
+        // Open Library sometimes answers with a 5xx or stalls when it's overloaded; one retry fixes most of those.
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                using var res = await http.GetAsync(url);
+                var status = (int)res.StatusCode;
+                if (status >= 500 || status == 429)
+                {
+                    if (attempt < 2) { await Task.Delay(500); continue; }
+                    throw new SupabaseException(busy);
+                }
+                if (!res.IsSuccessStatusCode) throw new SupabaseException($"Open Library returned {status}.");
+                var text = await res.Content.ReadAsStringAsync();
+
+                // Book details rarely change; lists (trending, searches) refresh more often.
+                var ttl = url.StartsWith("works/") ? TimeSpan.FromHours(6) : TimeSpan.FromMinutes(20);
+                cache.Set("ol:" + url, text, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = ttl, Size = text.Length });
+                return JsonDocument.Parse(text);
+            }
+            catch (TaskCanceledException) when (attempt < 2) { /* timed out: try once more */ }
+            catch (TaskCanceledException) { throw new SupabaseException(busy); }
+            catch (HttpRequestException) when (attempt < 2) { await Task.Delay(500); }
+            catch (HttpRequestException ex) { throw new SupabaseException($"Could not reach Open Library: {ex.Message}"); }
         }
-        catch (TaskCanceledException) { throw new SupabaseException("Open Library took too long to answer."); }
-        catch (HttpRequestException ex) { throw new SupabaseException($"Could not reach Open Library: {ex.Message}"); }
     }
 
     private static string? Str(JsonElement e, string name) =>
